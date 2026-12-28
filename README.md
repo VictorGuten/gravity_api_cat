@@ -38,6 +38,10 @@ The API is one class: [`GravityClimbAPI`](core/src/main/java/com/catstope/gravit
 2. Core: `gradlew :core:build`. The jar appears in `core/build/libs`.
 3. The addon also needs jars of other mods, which are not in this repository. The paths and versions are in `addon/build.gradle`: Create and Sable, plus Ponder, Flywheel and Sable Companion, which are packed inside those two. Then run `gradlew :addon:build`.
 
+## How it was made
+
+The code was written with the help of the Claude AI. Idea, logic, in-game testing and icons: CatStope.
+
 ## License
 
 [MIT](LICENSE), author: CatStope.
@@ -56,5 +60,7 @@ The API is one class: [`GravityClimbAPI`](core/src/main/java/com/catstope/gravit
 **Нашли ошибку?** Откройте вкладку **Issues** и нажмите **New issue**. Приложите `latest.log` и напишите версии модов. Можно по-русски.
 
 **Сборка.** Нужна JDK 21. В `gradle.properties` уберите строку `org.gradle.java.home` или впишите путь к своей JDK. Ядро: `gradlew :core:build`. Для аддона нужны ещё jar других модов, их пути и версии указаны в `addon/build.gradle`; потом `gradlew :addon:build`.
+
+**Как сделан мод.** Код мода написан с помощью нейросети Claude. Идея, логика, проверка в игре и иконки - CatStope.
 
 **Лицензия:** [MIT](LICENSE), автор CatStope.
