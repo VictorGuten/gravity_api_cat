@@ -1,0 +1,33 @@
+# Описание ядра для NeoForge. Значения в фигурных скобках со знаком доллара подставляются из gradle.properties при сборке.
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mods]]
+modId = "gravity_climb_api"
+version = "${mod_version}"
+displayName = "Gravity Climb API"
+authors = "${mod_authors}"
+# иконка в списке модов (временная); logoBlur = false - пиксельная картинка без размытия
+logoFile = "icon.png"
+logoBlur = false
+description = '''Walk on walls and ceilings like a spider: smooth camera, rotated hitbox, multiplayer. /climb turns it on and off.
+Custom gravity for players, most mobs and items: 6 directions and any strength from 0 to 10 (/gravity), and gravity zones (/gravity zone).
+Includes an API for other mods. For Create and Create Aeronautics install the addon Gravity Climb: Create & Aeronautics.'''
+
+[[mixins]]
+config = "gravity_climb_api.mixins.json"
+
+[[dependencies.gravity_climb_api]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.gravity_climb_api]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"

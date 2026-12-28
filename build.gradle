@@ -1,0 +1,5 @@
+// Корневой проект только объединяет два мода (core и addon) и сам ничего не собирает.
+// Плагин NeoGradle объявлен здесь один раз, а подключается в core/build.gradle и addon/build.gradle.
+plugins {
+    id 'net.neoforged.gradle.userdev' version '7.1.39' apply false
+}

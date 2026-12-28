@@ -1,0 +1,31 @@
+# Сборка и кэш / build output and caches
+.gradle/
+build/
+*.class
+
+# Тестовая игра, миры и логи / test game, worlds and logs
+runs/
+logs/
+*.log
+hs_err_pid*
+
+# Настройки редакторов / editor settings
+.idea/
+*.iml
+.vscode/
+
+# Чужие моды и библиотеки не выкладываем / other people's mods and libraries are not published
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Старый единый мод и копии / the old single mod and backups
+/src/
+/backup/
+/build_mod_old.bat
+*.zip
+
+# Рабочие заметки / working notes
+/CHECKLIST_GRAVITY_CLIMB.md
+/PLAN_LOCAL_COORDS.md
+/CODE_GUIDE_EN.md
+/CODE_GUIDE_RU.md

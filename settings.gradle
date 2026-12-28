@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+// Проект из двух модов:
+//   core  - ядро Gravity Climb API (gravity_climb_api)
+//   addon - аддон Gravity Climb: Create & Aeronautics (gravity_climb_create), нужно ядро
+rootProject.name = 'gravity_climb'
+include 'core', 'addon'

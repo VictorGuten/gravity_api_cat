@@ -1,0 +1,50 @@
+name: Bug report / Сообщить об ошибке
+description: Something works wrong or the game crashes / Что-то работает неправильно или игра вылетает
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: mod
+    attributes:
+      label: Which mod? / Какой мод?
+      options:
+        - Gravity Climb API (core / ядро)
+        - "Gravity Climb: Create & Aeronautics (addon / аддон)"
+        - Not sure / Не знаю
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Что произошло?
+      description: What did you expect, and what happened instead? / Чего вы ожидали и что вышло на самом деле?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it? / Как повторить?
+      placeholder: |
+        1. /climb
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions / Версии
+      description: NeoForge, this mod, and Create, Sable, Create Aeronautics if installed / NeoForge, этот мод, а также Create, Sable и Create Aeronautics, если стоят
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Singleplayer or server? / Одиночная игра или сервер?
+      options:
+        - Singleplayer / Одиночная игра
+        - Server / Сервер
+        - Both / И там, и там
+  - type: textarea
+    id: log
+    attributes:
+      label: Log, screenshots, video / Лог, скриншоты, видео
+      description: Drag latest.log here (folder logs), and the crash report if the game crashed / Перетащите сюда latest.log (папка logs), а если игра вылетела - ещё и crash-report

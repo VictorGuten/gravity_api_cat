@@ -1,0 +1,68 @@
+// Ядро: Gravity Climb API (mod id gravity_climb_api). Ничего не знает о Create и Sable.
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.gradle.userdev'
+}
+
+version = core_version
+group = mod_group_id
+
+base {
+    archivesName = 'gravity_climb_api'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Запуск тестовой игры ТОЛЬКО с ядром: gradlew :core:runClient (run_client_core.bat).
+// Папка игры общая с полным запуском (runs/client в корне проекта): те же миры, настройки и моды в mods.
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'debug'
+        workingDirectory rootProject.file('runs/client')
+        modSource project.sourceSets.main
+    }
+    client {
+        systemProperty 'forge.enabledGameTestNamespaces', 'gravity_climb_api'
+    }
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+}
+
+// Положить текст лицензии MIT внутрь jar / put the MIT license text into the jar
+tasks.named('jar') {
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE_gravity_climb_api' }
+    }
+}
+
+// Подставить версии из gradle.properties в описание мода
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version_range: minecraft_version_range,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_license            : mod_license,
+            mod_version            : core_version,
+            mod_authors            : mod_authors
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+// В исходниках русские комментарии: всегда компилировать как UTF-8
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}

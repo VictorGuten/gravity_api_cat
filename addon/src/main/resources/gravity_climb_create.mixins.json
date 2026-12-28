@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.catstope.gravityclimb.create.mixin",
+  "plugin": "com.catstope.gravityclimb.create.mixin.CompatMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "create.AbstractContraptionEntityMixin",
+    "create.BeltMovementHandlerMixin",
+    "create.ContraptionColliderMixin",
+    "create.Matrix3dAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

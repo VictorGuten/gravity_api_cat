@@ -1,0 +1,53 @@
+# Описание мода для NeoForge. Версии подставляются из gradle.properties при сборке.
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mods]]
+modId = "gravity_climb_create"
+version = "${mod_version}"
+displayName = "Gravity Climb: Create & Aeronautics"
+authors = "${mod_authors}"
+logoFile = "icon.png"
+logoBlur = false
+description = '''Addon for Gravity Climb API: climbing on Create contraptions and belts and on Create Aeronautics (Sable) ships. Gravity zones also pull the ships.'''
+
+[[mixins]]
+config = "gravity_climb_create.mixins.json"
+
+# ядро обязательно: без него NeoForge не запустит игру и напишет, какой мод и какой версии нужен
+[[dependencies.gravity_climb_create]]
+modId = "gravity_climb_api"
+type = "required"
+versionRange = "[${core_min_version},)"
+ordering = "AFTER"
+side = "BOTH"
+
+# Create и Create Aeronautics (Sable) необязательны: совместимость включается, только если они установлены
+[[dependencies.gravity_climb_create]]
+modId = "create"
+type = "optional"
+versionRange = "[6.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.gravity_climb_create]]
+modId = "sable"
+type = "optional"
+versionRange = "[2.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.gravity_climb_create]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.gravity_climb_create]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"

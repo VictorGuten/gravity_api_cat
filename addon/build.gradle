@@ -1,0 +1,109 @@
+// Аддон: Gravity Climb: Create & Aeronautics (mod id gravity_climb_create). Нужно ядро (проект core).
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.gradle.userdev'
+}
+
+// ядро должно быть настроено раньше: запуск ниже берёт его исходники
+evaluationDependsOn(':core')
+
+version = addon_version
+group = mod_group_id
+
+base {
+    archivesName = 'gravity_climb_create'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Ядро в тестовом запуске аддона: ТОЛЬКО его скомпилированные классы и ресурсы.
+// NeoGradle кладёт в запуск всё, что нужно каждому подключённому моду. Если подключить ядро целиком
+// (sourceSets.main проекта core), в игру попадает и его собственная копия neoforge.jar (из core/.gradle),
+// вторая рядом с копией аддона, и игра падает при старте: «Found multiple copies of MinecraftServer.class».
+// Поэтому здесь своя «обёртка» ядра: папки его сборки без его зависимостей (NeoForge в запуске уже есть от аддона).
+def coreMain = project(':core').sourceSets.main
+sourceSets {
+    coreRun {
+        java.srcDirs = []
+        resources.srcDirs = []
+        java.destinationDirectory.set(coreMain.java.destinationDirectory)
+        output.resourcesDir = coreMain.output.resourcesDir
+        runtimeClasspath = output
+    }
+}
+// сама обёртка ничего не собирает (её папки - это папки ядра), ядро собирает проект core
+tasks.named('compileCoreRunJava') { enabled = false }
+tasks.named('processCoreRunResources') { enabled = false }
+tasks.matching { it.name == 'runClient' || it.name == 'runServer' }.configureEach {
+    dependsOn ':core:classes'
+}
+
+// Полный запуск тестовой игры: ядро + аддон из исходников, gradlew :addon:runClient (run_client.bat).
+// Папка игры общая (runs/client в корне проекта): те же миры, настройки и моды в mods (Create, Sable...).
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'debug'
+        workingDirectory rootProject.file('runs/client')
+        modSources {
+            add('core', project.sourceSets.coreRun)   // ядро (gravity_climb_api)
+            add('addon', project.sourceSets.main)     // аддон (gravity_climb_create)
+        }
+    }
+    client {
+        systemProperty 'forge.enabledGameTestNamespaces', 'gravity_climb_create'
+    }
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+    // Ядро нужно только для компиляции: в игре его даёт сам NeoForge (отдельный мод / исходники ядра в запуске выше).
+    // Так ядро не попадает внутрь jar аддона и не загружается дважды.
+    compileOnly project(':core')
+
+    // Create, Sable и Sable Companion - только для компиляции; в игре необязательны (код включается, если мод установлен)
+    compileOnly files(rootProject.file("../../Mods/create-1.21.1-6.0.10.jar"))
+    compileOnly files(rootProject.file("../../Mods/sable-neoforge-1.21.1-2.0.6.jar"))
+    // Sable Companion (MIT) вложен в jar Sable; копия для компиляции лежит в libs/
+    compileOnly files(rootProject.file("libs/sable-companion-common-1.21.1-1.6.0.jar"))
+    // 20.12: Ponder и Flywheel вложены в jar Create (класс ленты наследует от них); копии для компиляции лежат в libs/
+    compileOnly files(rootProject.file("libs/ponder-neoforge-1.0.82+mc1.21.1.jar"))
+    compileOnly files(rootProject.file("libs/flywheel-neoforge-1.21.1-1.0.6.jar"))
+}
+
+// Положить текст лицензии MIT внутрь jar / put the MIT license text into the jar
+tasks.named('jar') {
+    from(rootProject.file('LICENSE')) {
+        rename { 'LICENSE_gravity_climb_create' }
+    }
+}
+
+// Подставить версии из gradle.properties в описание мода
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version_range: minecraft_version_range,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_license            : mod_license,
+            mod_version            : addon_version,
+            core_min_version       : core_min_version,
+            mod_authors            : mod_authors
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+// В исходниках русские комментарии: всегда компилировать как UTF-8
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
