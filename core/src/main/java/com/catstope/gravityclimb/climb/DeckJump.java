@@ -322,7 +322,7 @@ final class DeckJump {
         return false;
     }
 
-    /** Строка о прыжке, только при /climb debug. / A line about a jump, only with /climb debug. */
+    /** Строка о прыжке, только с подробным логом. / A line about a jump, only with the detailed log on. */
     private static void note(Player p, String text, Object... values) {
         if (DebugLog.on(p.level().isClientSide)) {
             LOGGER.info("[Climb deck jump] " + text, values);

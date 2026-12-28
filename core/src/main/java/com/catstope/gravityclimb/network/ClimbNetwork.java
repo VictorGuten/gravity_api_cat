@@ -41,15 +41,17 @@ import org.joml.Quaternionf;
 public final class ClimbNetwork {
     private ClimbNetwork() {}
 
+    // 13: убран DebugS2C (подробный лог теперь в настройках)
     // 12: поза и скорость ног в StateC2S, скорость ног в SyncS2C; 11: DebugS2C
     // 10: PullS2C.first; 9: «верх» лодки в PullS2C; 8: своя гравитация сущностей (PullS2C); 7: зоны получают все, в
     // SyncS2C/RestoreS2C своя гравитация (без зоны); 6: зоны гравитации (ZonesS2C); 5: ось повёрнутого хитбокса в
     // Carrier; 4: направление гравитации
+    // 13: DebugS2C removed (the detailed log is in the settings now)
     // 12: pose and leg speed in StateC2S, leg speed in SyncS2C; 11: DebugS2C
     // 10: PullS2C.first; 9: a boat's "up" in PullS2C; 8: own gravity of entities (PullS2C); 7: everyone receives zones,
     // own gravity (without a zone) in SyncS2C/RestoreS2C; 6: gravity zones (ZonesS2C); 5: turned hitbox axis in Carrier;
     // 4: gravity direction
-    private static final String VERSION = "12";
+    private static final String VERSION = "13";
 
     /**
      * Регистрация всех пакетов (вызывается NeoForge при запуске).
@@ -62,8 +64,6 @@ public final class ClimbNetwork {
         registrar.playToClient(ZonesS2C.TYPE, ZonesS2C.CODEC, (msg, ctx) -> clientZones = msg);
         registrar.playToClient(PullS2C.TYPE, PullS2C.CODEC, ClimbNetwork::handlePull);
         registrar.playToClient(GrabS2C.TYPE, GrabS2C.CODEC, ClimbNetwork::handleGrab);
-        registrar.playToClient(DebugS2C.TYPE, DebugS2C.CODEC,
-                (msg, ctx) -> com.catstope.gravityclimb.climb.DebugLog.setClient(msg.on()));
         registrar.playToClient(RestoreS2C.TYPE, RestoreS2C.CODEC, ClimbNetwork::handleRestore);
     }
 
@@ -333,23 +333,6 @@ public final class ClimbNetwork {
     public static void sendPullTo(ServerPlayer receiver, Entity e) {
         if (com.catstope.gravityclimb.zone.GravityField.own(e) != null || com.catstope.gravityclimb.zone.VehicleGravity.up(e) != null) {
             PacketDistributor.sendToPlayer(receiver, PullS2C.of(e, true));
-        }
-    }
-
-    public static void sendDebug(ServerPlayer sp, boolean on) {
-        PacketDistributor.sendToPlayer(sp, new DebugS2C(on));
-    }
-
-    /** Сервер -> клиент: подробный лог включён или выключен (/climb debug). / Server -> client: the detailed log is on or off. */
-    public record DebugS2C(boolean on) implements CustomPacketPayload {
-        public static final Type<DebugS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(GravityClimb.MODID, "debug_log"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, DebugS2C> CODEC = StreamCodec.of(
-                (buf, m) -> buf.writeBoolean(m.on), buf -> new DebugS2C(buf.readBoolean()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
         }
     }
 

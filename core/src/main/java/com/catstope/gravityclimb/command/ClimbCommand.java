@@ -3,7 +3,6 @@ package com.catstope.gravityclimb.command;
 import com.catstope.gravityclimb.GravityClimb;
 import com.catstope.gravityclimb.Settings;
 import com.catstope.gravityclimb.climb.ClimbLogic;
-import com.catstope.gravityclimb.climb.DebugLog;
 import com.catstope.gravityclimb.network.ClimbNetwork;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -15,9 +14,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * Команда /climb (переключить), /climb on, /climb off, /climb debug (подробный лог).
+ * Команда /climb (переключить), /climb on, /climb off.
  * Кто может включать лазание - все или только операторы - решает настройка climbForEveryone.
- * The /climb command (toggle), /climb on, /climb off, /climb debug (the detailed log). The setting
+ * The /climb command (toggle), /climb on, /climb off. The setting
  * climbForEveryone decides who can turn climbing on: everyone or only operators.
  */
 @EventBusSubscriber(modid = GravityClimb.MODID)
@@ -41,23 +40,7 @@ public final class ClimbCommand {
         dispatcher.register(Commands.literal("climb")
                 .executes(ctx -> set(ctx.getSource(), null))
                 .then(Commands.literal("on").executes(ctx -> set(ctx.getSource(), true)))
-                .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false)))
-                .then(Commands.literal("debug").executes(ctx -> debug(ctx.getSource()))));
-    }
-
-    /**
-     * 27.12: включить/выключить подробный лог (DebugLog).
-     * Turn the detailed log on or off (DebugLog).
-     */
-    private static int debug(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        boolean trusted = trusted(source, player);
-        boolean on = DebugLog.toggle(player.getUUID(), trusted);
-        ClimbNetwork.sendDebug(player, on);
-        source.sendSuccess(() -> Component.translatable(on
-                ? "message.gravity_climb_api.debug.on"
-                : "message.gravity_climb_api.debug.off"), false);
-        return 1;
+                .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false))));
     }
 
     /**

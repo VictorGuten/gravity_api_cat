@@ -199,10 +199,10 @@ folders (name and declaration only).
 
 ## 8. Что сломалось - куда смотреть / What broke and where to look
 
-Подробные строки (`Climb deck jump`, `Climb ship contraption`, `Climb ship zone`) выключены. Включить: `/climb debug`, до выхода из игры; потом они
-в `latest.log`. Строки о кораблях на сервере включает только оператор. Ошибки и предупреждения пишутся всегда.
-The detailed lines (`Climb deck jump`, `Climb ship contraption`, `Climb ship zone`) are off. Turn them on with `/climb debug`, until the game is
-closed; then they are in `latest.log`. On a server only an operator turns on the lines about ships. Errors and warnings are always written.
+Подробные строки (`Climb deck jump`, `Climb ship contraption`, `Climb ship zone`) выключены. Включить: галочки «Подробный лог» в настройках мода
+(о прыжках - личная, о кораблях - в правилах мира); потом они в `latest.log`. Ошибки и предупреждения пишутся всегда.
+The detailed lines (`Climb deck jump`, `Climb ship contraption`, `Climb ship zone`) are off. Turn them on with the "Detailed log" checkboxes in the
+mod settings (jumps - the personal one, ships - the one in the world rules); then they are in `latest.log`. Errors and warnings are always written.
 
 | Что видно | What you see | Файл / File |
 |---|---|---|
@@ -215,7 +215,7 @@ closed; then they are in `latest.log`. On a server only an operator turns on the
 | Лента не везёт или сбрасывает | A belt does not carry or throws off | `BeltSurfaceMotion`, `BeltMovementHandlerMixin` |
 | Трясёт на наклонной ленте или на стыке лент | Shaking on a sloped belt or at a belt joint | `BeltSlopeSurfaces`, `gravity_climb_belt.json` |
 | Сносит или дёргает на борту корабля | Slides off or jerks on a ship's side | `SableSurfaces`, ядро / core: `ClimbLogic.turnsHitbox`; в логе ищи `Sable ship` / look for `Sable ship` in the log |
-| Зона не тянет корабль | A zone does not pull a ship | `ShipZones`; `enabled` в / in `gravity_climb_ships.json`; в логе ищи `gravity zones cannot pull`, а после `/climb debug` - `Climb ship zone` / look for these lines in the logs |
+| Зона не тянет корабль | A zone does not pull a ship | `ShipZones`; `enabled` в / in `gravity_climb_ships.json`; в логе ищи `gravity zones cannot pull`, а с подробным логом - `Climb ship zone` / look for these lines in the logs |
 | Корабль в зоне тянет слишком сильно или слабо | A zone pulls a ship too hard or too weakly | `force`, `gravity` в / in `gravity_climb_ships.json` |
 | Корабль в зоне дрожит, а при силе 0 всплывает или тонет | A ship shakes in a zone, or floats up or sinks at strength 0 | `before` в / in `gravity_climb_ships.json`: всплывает - меньше, тонет - больше / floats up - less, sinks - more |
 | Сломалось после обновления Create | Broke after a Create update | Раздел 4: могли переименовать метод / Section 4: a method may have been renamed |

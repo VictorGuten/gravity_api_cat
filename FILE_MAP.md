@@ -64,7 +64,7 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | `ClimbEvents` | События игры: тик игрока, урон от падения, жемчуг, вход в мир, смерть, портал | Game events: player tick, fall damage, ender pearl, login, death, portal |
 | `GravityLogic` | Своя гравитация игрока: направление, сила, полёт и плавание по её оси, пустота в небе | The player's own gravity: direction, strength, flying and swimming along its axis, the void in the sky |
 | `WallJump` | Прыжок со стены: полёт в том же положении и приземление ногами | Wall jump: flying in the same pose and landing on the feet |
-| `DebugLog` | Подробный лог, включается командой /climb debug | The detailed log, turned on by the /climb debug command |
+| `DebugLog` | Подробный лог, включается в настройках мода | The detailed log, turned on in the mod settings |
 | `DeckJump` | Прыжок с корабля Aeronautics или штуки Create при `/climb`: полёт в её координатах, отбрасывание с вращающейся | A jump off an Aeronautics ship or a Create contraption with `/climb`: the flight is in its coordinates, a throw off a spinning one |
 | `CalmView` | Спокойная камера на ступеньках у маленьких моделей | Calm camera on stairs for small models |
 | `UnderFeet` | Блок под ногами на стене и потолке: магма, слизь, лёд, песок душ | The block underfoot on walls and ceilings: magma, slime, ice, soul sand |
@@ -94,7 +94,7 @@ Which file does what. Version 0.9.11, 26.12.2026.
 
 | Файл / File | За что отвечает | What it does |
 |---|---|---|
-| `command/ClimbCommand` | Команда /climb, /climb debug | The /climb command, /climb debug |
+| `command/ClimbCommand` | Команда /climb | The /climb command |
 | `command/GravityCommand` | Команда /gravity | The /gravity command |
 | `command/ZoneCommand` | Команда /gravity zone | The /gravity zone command |
 | `network/ClimbNetwork` | Все сообщения между игроком и сервером | All messages between the client and the server |

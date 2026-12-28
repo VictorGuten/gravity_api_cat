@@ -139,9 +139,9 @@ final class ShipZones {
     private static final Map<SubLevel, Long> MEASURED = Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
-     * 27.12 (0.9.32), замер для отладки, раз в секунду и только при /climb debug: высота, скорость и лишнее ускорение - насколько корабль за шаг разогнался иначе, чем
+     * 27.12 (0.9.32), замер для отладки, раз в секунду и только с подробным логом (настройки, правила мира): высота, скорость и лишнее ускорение - насколько корабль за шаг разогнался иначе, чем
      * мы рассчитали (в полёте должно быть около 0).
-     * A debug measurement, once a second and only with /climb debug: the height, the speed and the extra acceleration - how differently from our computation the ship sped
+     * A debug measurement, once a second and only with the detailed log on (settings, world rules): the height, the speed and the extra acceleration - how differently from our computation the ship sped
      * up in a step (in flight it must be about 0).
      */
     private static void measure(PhysicsPipeline engine, Pending w, boolean lies) {

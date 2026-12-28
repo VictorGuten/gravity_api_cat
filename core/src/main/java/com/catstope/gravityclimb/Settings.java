@@ -69,6 +69,12 @@ public final class Settings {
             .translation("gravity_climb_api.configuration.keepPoseAfterJump")
             .define("keepPoseAfterJump", true);
 
+    private static final ModConfigSpec.BooleanValue DETAILED_LOG_CLIENT = CLIENT
+            .comment("Подробный лог о своём игроке: писать в latest.log строки с [Climb. Нужен, только чтобы найти ошибку.",
+                    "Detailed log about your own player: write lines with [Climb to latest.log. Only needed to find a bug.")
+            .translation("gravity_climb_api.configuration.detailedLogClient")
+            .define("detailedLogClient", false);
+
     static { // раздел «камера» / section
         CLIENT.comment("Поворот камеры при лазании и смене гравитации.", "Camera turning when climbing or changing gravity.").translation("gravity_climb_api.configuration.camera").push("camera");
     }
@@ -140,6 +146,12 @@ public final class Settings {
                     "Speed of climbing through vines (1 - no slowdown).")
             .translation("gravity_climb_api.configuration.vineSpeed")
             .defineInRange("vineSpeed", 0.8, 0.1, 1.0);
+
+    private static final ModConfigSpec.BooleanValue DETAILED_LOG_SERVER = SERVER
+            .comment("Подробный лог мира (корабли и зоны): писать в latest.log сервера строки с [Climb. Нужен, только чтобы найти ошибку.",
+                    "Detailed log of the world (ships and zones): write lines with [Climb to the server's latest.log. Only needed to find a bug.")
+            .translation("gravity_climb_api.configuration.detailedLogServer")
+            .define("detailedLogServer", false);
 
     static { // раздел «физика» / section
         SERVER.comment("Физика лазания и гравитации. Менять понемногу.", "Climbing and gravity physics. Change little by little.").translation("gravity_climb_api.configuration.physics").push("physics");
@@ -271,6 +283,16 @@ public final class Settings {
      */
     public static boolean keepPoseAfterJump() {
         return value(CLIENT_SPEC, KEEP_POSE);
+    }
+
+    /** Подробный лог о своём игроке. / Detailed log about your own player. */
+    public static boolean detailedLogClient() {
+        return value(CLIENT_SPEC, DETAILED_LOG_CLIENT);
+    }
+
+    /** Подробный лог мира: корабли и зоны. / Detailed log of the world: ships and zones. */
+    public static boolean detailedLogServer() {
+        return value(SERVER_SPEC, DETAILED_LOG_SERVER);
     }
 
     /**
