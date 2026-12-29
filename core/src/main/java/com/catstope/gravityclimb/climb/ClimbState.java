@@ -243,6 +243,11 @@ public final class ClimbState {
      */
     public int grabAssistTicks;
     /**
+     * Сервер: сколько тиков после жемчуга не привязывать игрока к постройке (ClimbLogic.letGoForPearl).
+     * Server: for how many ticks after a pearl not to bind the player to a structure (ClimbLogic.letGoForPearl).
+     */
+    public int pearlTicks;
+    /**
      * Сколько тиков после захвата стены из воды или лавы прыжок не отталкивает (когда плывёшь, пробел зажат).
      * Ticks after grabbing a wall from water/lava during which jump does not push off (space is held while swimming).
      */

@@ -1,3 +1,23 @@
 {
-  "fml.menu.mods.info.description.gravity_climb_create": "Addon for Gravity Climb API: climbing on Create contraptions and belts and on Create Aeronautics (Sable) ships. Gravity zones also pull the ships."
+  "fml.menu.mods.info.description.gravity_climb_create": "Addon for Gravity Climb API: climbing on Create contraptions and belts and on Create Aeronautics (Sable) ships. Gravity zones also pull the ships.",
+  "gravity_climb_create.configuration.title": "Gravity Climb: Create & Aeronautics",
+  "gravity_climb_create.configuration.section.gravity.climb.create.server.toml": "World rules",
+  "gravity_climb_create.configuration.section.gravity.climb.create.server.toml.title": "World rules",
+  "gravity_climb_create.configuration.ships": "Zones and Sable ships",
+  "gravity_climb_create.configuration.ships.button": "Open",
+  "gravity_climb_create.configuration.ships.tooltip": "How gravity zones pull Sable ships and structures.",
+  "gravity_climb_create.configuration.enabled": "Zones pull ships",
+  "gravity_climb_create.configuration.enabled.tooltip": "Whether gravity zones pull Sable ships and structures themselves. Players on them are pulled in any case.",
+  "gravity_climb_create.configuration.hold": "No creeping down a zone wall",
+  "gravity_climb_create.configuration.hold.tooltip": "A structure that a zone presses to a wall does not creep down the world.",
+  "gravity_climb_create.configuration.rest": "Friction at rest on a zone wall",
+  "gravity_climb_create.configuration.rest.tooltip": "Slower than this speed (blocks per second) a structure on a zone wall stands still. 0 - off. If weak hits get lost, decrease it.",
+  "gravity_climb_create.configuration.force": "Pull strength",
+  "gravity_climb_create.configuration.force.tooltip": "The multiplier of the zone pull: 1 - as computed, 0.5 - half as strong.",
+  "gravity_climb_create.configuration.before": "Share of the push before the step",
+  "gravity_climb_create.configuration.before.tooltip": "At zone strength 0 a ship must hang: floats up - decrease, sinks - increase.",
+  "gravity_climb_create.configuration.gravity": "Ordinary gravity of Sable",
+  "gravity_climb_create.configuration.gravity.tooltip": "Blocks per second squared. Change only if a datapack changed the gravity of Sable: put the same number.",
+  "gravity_climb_create.configuration.drag": "Air drag of Sable",
+  "gravity_climb_create.configuration.drag.tooltip": "universal_drag. Change only if a datapack changed it: put the same number."
 }

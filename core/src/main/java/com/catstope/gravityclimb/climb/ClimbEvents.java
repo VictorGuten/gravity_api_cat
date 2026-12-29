@@ -2,8 +2,6 @@ package com.catstope.gravityclimb.climb;
 
 import com.catstope.gravityclimb.GravityClimb;
 import com.catstope.gravityclimb.network.ClimbNetwork;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -148,12 +146,14 @@ public final class ClimbEvents {
     }
 
     /**
-     * Жемчуг Края: ваниль ставит ноги в точку попадания, и хитбокс оказывается в потолке.
-     * Сдвигаем цель в ближайшее свободное место (лучше всего прочь от грани, в которую попали)
-     * и просим клиента в ближайшие полсекунды ухватиться за поверхность с запасом.
-     * Ender pearl: vanilla puts the feet at the hit point, and the hitbox ends up in the ceiling. Move the target to the
-     * nearest free place (best of all - away from the face that was hit) and ask the client to grab a surface with a larger
-     * reach for the next half a second.
+     * Жемчуг Края: ставим игрока вплотную к грани, в которую попал жемчуг, и просим клиента в ближайшие полсекунды
+     * ухватиться за поверхность с запасом.
+     * 29.12: ваниль берёт место жемчуга до его последнего шага, а это до 1.5 блока от стены: мод не дотягивался, и игрок
+     * иногда падал. Берём настоящую точку попадания, а чтобы не оказаться в блоках, отодвигаемся от грани.
+     * Ender pearl: put the player right next to the face the pearl hit and ask the client to grab a surface with a larger
+     * reach for the next half a second. Vanilla takes the pearl's place before its last step, up to 1.5 blocks away from the
+     * wall: the mod could not reach it and the player sometimes fell. We take the real hit point and, so as not to end up in
+     * blocks, move away from the face.
      */
     @SubscribeEvent
     public static void onEnderPearl(EntityTeleportEvent.EnderPearl event) {
@@ -165,32 +165,65 @@ public final class ClimbEvents {
         // запасом
         // the pearl's damage makes the server resend our motion and we drift off before sticking: grab generously
         PacketDistributor.sendToPlayer(sp, new ClimbNetwork.GrabS2C(10));
+        ClimbLogic.letGoForPearl(sp, ClimbLogic.state(sp)); // 29.12: отцепить от постройки / let go of the structure
         Vec3 t = event.getTarget();
         double w = sp.getBbWidth(), h = sp.getBbHeight();
-        AABB at = ClimbLogic.orientedBox(t, ClimbLogic.state(sp).boxAxis, w, h);
         Level level = sp.level();
-        if (level.noCollision(sp, at)) {
-            return;
-        }
-        List<Vec3> dirs = new ArrayList<>();
+        Direction face = null;
         if (event.getHitResult() instanceof BlockHitResult bhr) {
-            Direction d = bhr.getDirection();
-            dirs.add(new Vec3(d.getStepX(), d.getStepY(), d.getStepZ()));
+            face = bhr.getDirection();
+            Vec3 hit = bhr.getLocation();
+            // точка далеко от жемчуга - это координаты блоков внутри корабля Sable, а не место в мире: её не берём
+            // a point far from the pearl is in the coordinates of a Sable ship's blocks, not a place in the world: not used
+            // без /climb (только своя гравитация) прилипания к стенам нет - остаётся ванильная точка
+            // without /climb (own gravity only) there is no sticking to walls - the vanilla point stays
+            if (ClimbLogic.state(sp).enabled && hit.distanceToSqr(t) < 16.0) {
+                t = hit;
+            }
         }
-        for (Direction d : Direction.values()) {
-            dirs.add(new Vec3(d.getStepX(), d.getStepY(), d.getStepZ()));
+        AABB at = ClimbLogic.orientedBox(t, ClimbLogic.state(sp).boxAxis, w, h);
+        Vec3 off = freeOffset(sp, level, at, face, w, h);
+        if (off != null) {
+            event.setTargetX(t.x + off.x);
+            event.setTargetY(t.y + off.y);
+            event.setTargetZ(t.z + off.z);
+        } // иначе места нет - остаётся ванильная точка / otherwise there is no room - the vanilla point stays
+    }
+
+    /**
+     * Насколько сдвинуть хитбокс, чтобы он не был в блоках; null - места рядом нет. Сначала прямо от грани, в которую попали.
+     * Если мешает что-то ещё (угол, низкий потолок) - на полширины от грани и оттуда в стороны, но не сквозь саму грань.
+     * How far to move the hitbox so that it is not inside blocks; null - no room nearby. First straight away from the face
+     * that was hit. If something else is in the way (a corner, a low ceiling) - half the width away from the face and from
+     * there to the sides, but not through the face itself.
+     */
+    private static Vec3 freeOffset(ServerPlayer sp, Level level, AABB at, Direction face, double w, double h) {
+        if (level.noCollision(sp, at)) {
+            return Vec3.ZERO;
         }
-        for (double dist = 0.05; dist <= 1.2 + 1.0E-6; dist += 0.05) {
-            for (Vec3 dir : dirs) {
-                Vec3 off = dir.scale(dist);
+        double far = Math.max(w, h) + 0.1;
+        Vec3 base = Vec3.ZERO;
+        if (face != null) {
+            Vec3 n = ClimbLogic.axisVec(face);
+            for (double dist = 0.05; dist <= far; dist += 0.05) {
+                if (level.noCollision(sp, at.move(n.scale(dist)))) {
+                    return n.scale(dist);
+                }
+            }
+            base = n.scale(w * 0.5 + 0.01);
+        }
+        for (double dist = 0.0; dist <= far; dist += 0.05) {
+            for (Direction d : Direction.values()) {
+                if (face != null && d == face.getOpposite()) {
+                    continue;
+                }
+                Vec3 off = base.add(ClimbLogic.axisVec(d).scale(dist));
                 if (level.noCollision(sp, at.move(off))) {
-                    event.setTargetX(t.x + off.x);
-                    event.setTargetY(t.y + off.y);
-                    event.setTargetZ(t.z + off.z);
-                    return;
+                    return off;
                 }
             }
         }
+        return null;
     }
 
     /**

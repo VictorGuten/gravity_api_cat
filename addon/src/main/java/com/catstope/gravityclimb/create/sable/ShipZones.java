@@ -1,13 +1,12 @@
 package com.catstope.gravityclimb.create.sable;
 
 import com.catstope.gravityclimb.climb.DebugLog;
+import com.catstope.gravityclimb.create.AddonSettings;
+import com.catstope.gravityclimb.create.AddonSettings.Ships;
 import com.catstope.gravityclimb.create.GravityClimbCreate;
 import com.catstope.gravityclimb.zone.GravityField;
 import com.catstope.gravityclimb.zone.GravityZone;
 import com.catstope.gravityclimb.zone.GravityZones;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -19,8 +18,6 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.lang.reflect.Field;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -35,9 +32,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -45,7 +42,7 @@ import org.joml.Vector3dc;
  * 27.12 (0.9.30): зона гравитации в мире тянет сам корабль Aeronautics (решение автора: и корабль, и всех на нём).
  * Простыми словами: перед каждым шагом физики Sable смотрим, в какой зоне центр масс корабля, и толкаем его: масса * (тяга зоны -
  * обычная тяга вниз) * время шага. Обычное притяжение гасится, остаётся тяга зоны. Вращение, столкновения, шары и винты считает сам Sable.
- * (0.9.31) Толчок делим: часть до шага (ShipConfig.before), остальное после. Sable тянет вниз понемногу внутри шага, а один толчок в начале
+ * (0.9.31) Толчок делим: часть до шага (AddonSettings, before), остальное после. Sable тянет вниз понемногу внутри шага, а один толчок в начале
  * подбрасывал корабль: в слабой зоне он дрожал на полу, а при силе 0 всплывал. Лежащему в слабой зоне вторую часть не даём (rests).
  * Только сервер: корабли двигает он, клиент видит готовое движение. Игроков, мобов и предметы на корабле зона тянет сама (ядро).
  * Метод физики берём из открытого события Sable. Если в другой версии Sable чего-то нет - пишем в лог и больше не толкаем.
@@ -55,7 +52,7 @@ import org.joml.Vector3dc;
  * In simple words: before each physics step of Sable we look which zone the ship's centre of mass is in and push it: mass * (the zone's
  * pull - the ordinary pull down) * the step time. The ordinary gravity is cancelled, the zone's pull remains. Turning, collisions,
  * balloons and propellers are computed by Sable itself. Server only: it moves the ships, the client sees the finished movement. Players,
- * mobs and items on a ship are pulled by the zone itself (the core). The push is split: a part before the step (ShipConfig.before), the rest
+ * mobs and items on a ship are pulled by the zone itself (the core). The push is split: a part before the step (AddonSettings, before), the rest
  * after it. Sable pulls down little by little inside the step, and a single push at its start tossed the ship: in a weak zone it shook on the
  * floor, and at strength 0 it floated up. A ship lying in a weak zone does not get the second part (rests). The moment comes from Sable's public event. If another version of
  * Sable lacks something, we write to the log and push no more. Loaded only if Sable is installed (GravityClimbCreate).
@@ -83,6 +80,7 @@ final class ShipZones {
     static void init() {
         NeoForge.EVENT_BUS.addListener(ShipZones::beforePhysics);
         NeoForge.EVENT_BUS.addListener(ShipZones::afterPhysics);
+        com.catstope.gravityclimb.climb.ClimbLogic.dropInherited = InheritedSpeed::drop;
     }
 
     /** Sable сейчас посчитает шаг физики одного мира. / Sable is about to compute a physics step of one world. */
@@ -204,8 +202,8 @@ final class ShipZones {
     private static void pushAll(ServerLevel level, ServerSubLevelContainer ships, SubLevelPhysicsSystem system, double seconds)
             throws ReflectiveOperationException {
         Collection<GravityZone> zones = GravityZones.of(level).all();
-        ShipConfig cfg = ShipConfig.get();
-        if (zones.isEmpty() || !cfg.enabled || !(seconds > 0.0)) {
+        Ships cfg = AddonSettings.ships();
+        if (zones.isEmpty() || !cfg.enabled() || !(seconds > 0.0)) {
             return;
         }
         PhysicsPipeline engine = null;
@@ -222,22 +220,28 @@ final class ShipZones {
                 GravityZone zone = centre == null || !(mass > 0.0) || !Double.isFinite(mass) ? null : GravityField.at(level, centre);
                 note(ship, zone, centre, mass);
                 Vec3 push = zone == null ? Vec3.ZERO : push(zone, mass, seconds, cfg);
+                if (push.lengthSqr() < 1.0E-18 || zone.direction().getAxis() == Direction.Axis.Y || !cfg.hold()) {
+                    HELD.remove(ship); // съезд бывает только на стене / the creep happens only on a wall
+                }
                 if (push.lengthSqr() < 1.0E-18) {
                     continue; // вне зон или зона как обычное притяжение / outside zones or the zone equals ordinary gravity
                 }
                 if (engine == null) {
                     engine = engine(system);
                 }
-                Vec3 first = push.scale(cfg.before), rest = push.subtract(first);
-                if (cfg.before < 1.0) {
-                    double fall = cfg.gravity * seconds; // столько скорости вниз Sable прибавит за шаг / the speed down Sable adds in a step
+                if (cfg.hold() && !holdBroken && zone.direction().getAxis() != Direction.Axis.Y) {
+                    holdOnWall(engine, level, ship, zone, mass, seconds, cfg);
+                }
+                Vec3 first = push.scale(cfg.before()), rest = push.subtract(first);
+                if (cfg.before() < 1.0) {
+                    double fall = cfg.gravity() * seconds; // столько скорости вниз Sable прибавит за шаг / the speed down Sable adds in a step
                     Vector3d v = engine.getLinearVelocity(ship, new Vector3d());
                     // Sable тормозит корабль о воздух, но тормозит и половину нашего толчка, и свою тягу, пока они ещё не погасили друг друга.
                     // Из-за этого при силе 0 корабль понемногу уходил вверх. Возвращаем отнятое во второй части
                     // Sable slows the ship down by air drag, but it also slows a part of our push and its own pull while they have not cancelled each
                     // other yet. Because of this at strength 0 the ship slowly went up. What was taken away is returned in the second part
                     Vec3 half = first.scale(1.0 / mass).add(0.0, -fall, 0.0);
-                    double slow = cfg.drag * seconds;
+                    double slow = cfg.drag() * seconds;
                     rest = rest.add(half.scale(slow * mass));
                     Vec3 expected = new Vec3(v.x, v.y, v.z).add(half).scale(1.0 / (1.0 + slow));
                     boolean weak = zone.direction() == Direction.DOWN && zone.strength() < 1.0;
@@ -249,12 +253,108 @@ final class ShipZones {
     }
 
     /**
+     * Где постройка была, когда мы смотрели на неё в прошлый раз. seen - её место по Sable; at - то же с нашей поправкой;
+     * steps - сколько шагов физики прошло с тех пор; moved - переставляли ли мы её тогда.
+     * Where the structure was when we looked at it last time. seen - its place by Sable; at - the same with our correction;
+     * steps - how many physics steps have passed since; moved - whether we moved it then.
+     */
+    private static final class Held {
+        final Vector3d seen = new Vector3d();
+        final Vector3d at = new Vector3d();
+        int steps;
+        boolean moved;
+    }
+
+    private static final Map<SubLevel, Held> HELD = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Поправка не сработала - больше не переставляем, зоны тянут дальше. / The correction failed - no more moving, zones keep pulling. */
+    private static boolean holdBroken;
+
+    /**
+     * 29.12: постройка лежит на стене, к которой тянет зона, и медленно сползает вниз по миру. Толчок зоны даётся на границе шага,
+     * а Sable тянет вниз внутри шага, когда прижима (и трения) уже нет. Возвращаем ровно этот съезд и не больше: 0.5 * гравитация *
+     * время шага в квадрате (идея автора). Всё, что сверх него, - толчок игрока, удар, груз - остаётся.
+     * Возвращаем местом, а не скоростью: прибавку скорости в начале шага съедает то же трение.
+     * Трение покоя (AddonSettings, rest): то, что осталось после этого, медленнее порога - постройка стоит, держим её на прежнем месте.
+     * Иначе она еле заметно уходила вбок: движок считает трение чуть неточно, и ошибка копится в одну сторону.
+     *
+     * A structure lies on the wall the zone pulls to and slowly creeps down the world. The zone's push is given at the step's border,
+     * while Sable pulls down inside the step, when the pressing (and the friction) is already gone. We return exactly this creep and no
+     * more: 0.5 * gravity * step time squared (the author's idea). Everything beyond it - a player's push, a hit, a load - stays.
+     * We return the place, not the speed: extra speed at the start of a step is eaten by the same friction.
+     * Friction at rest (AddonSettings, rest): what is left after that is slower than the limit - the structure stands still, we keep it at
+     * its place. Otherwise it drifted sideways a little: the engine computes friction slightly inexactly, and the error adds up one way.
+     */
+    private static void holdOnWall(PhysicsPipeline engine, ServerLevel level, ServerSubLevel ship, GravityZone zone, double mass,
+                                   double seconds, Ships cfg) {
+        try {
+            Vector3d now = new Vector3d(ship.logicalPose().position());
+            Held held = HELD.get(ship);
+            if (held == null) {
+                held = new Held();
+                held.seen.set(now);
+                held.at.set(now);
+                held.steps = 1;
+                HELD.put(ship, held);
+                return;
+            }
+            if (now.equals(held.seen)) {
+                // Sable ещё не обновил место (или постройка стоит): по старому месту переставлять нельзя
+                // Sable has not updated the place yet (or the structure stands still): it must not be moved by the old place
+                held.steps++;
+                return;
+            }
+            double time = seconds * held.steps;
+            Vector3d went = new Vector3d(now).sub(held.at);
+            Vector3d v = engine.getLinearVelocity(ship, new Vector3d());
+            if (held.moved && went.length() > 0.5 + 2.0 * v.length() * time) {
+                // после нашей поправки постройка прыгнула: teleport в этой версии Sable понимает место иначе
+                // the structure jumped after our correction: teleport in this version of Sable understands the place differently
+                holdBroken = true;
+                HELD.clear();
+                GravityClimbCreate.LOGGER.warn("Gravity Climb: holding ships on zone walls turned off until restart, the ship jumped by {}", went);
+                return;
+            }
+            Vec3 pull = GravityField.vec(zone.direction());
+            double toWall = went.x * pull.x + went.y * pull.y + went.z * pull.z;
+            double back = Math.max(0.0, Math.min(-went.y, 0.5 * cfg.gravity() * seconds * seconds * held.steps));
+            // сдвиг вдоль стены без съезда, который добавил Sable / the shift along the wall without the creep added by Sable
+            Vec3 slide = new Vec3(went.x - pull.x * toWall, went.y - pull.y * toWall + back, went.z - pull.z * toWall);
+            if (slide.lengthSqr() < cfg.rest() * cfg.rest() * time * time) {
+                slide = Vec3.ZERO; // трение покоя / friction at rest
+            }
+            Vector3d place = new Vector3d(held.at.x + pull.x * toWall + slide.x, held.at.y + pull.y * toWall + slide.y,
+                    held.at.z + pull.z * toWall + slide.z);
+            held.seen.set(now);
+            held.at.set(now);
+            held.steps = 1;
+            held.moved = false;
+            // лежит: к стене и от неё почти не движется, и рядом есть опора / lies: hardly moves to or from the wall, and there is support
+            if (new Vector3d(place).sub(now).length() < 1.0E-7 || Math.abs(toWall) > 0.05 * time || !touchesSomething(level, ship)) {
+                return;
+            }
+            held.at.set(place);
+            held.moved = true;
+            engine.teleport(ship, new Vector3d(held.at), new Quaterniond(ship.logicalPose().orientation()));
+            // если teleport сбросил скорость - вернуть её / if teleport has reset the speed - give it back
+            Vector3d after = engine.getLinearVelocity(ship, new Vector3d());
+            Vec3 lost = new Vec3(v.x - after.x, v.y - after.y, v.z - after.z);
+            if (lost.lengthSqr() > 1.0E-12) {
+                apply(engine, ship, lost.scale(mass));
+            }
+        } catch (LinkageError | RuntimeException e) {
+            holdBroken = true;
+            HELD.clear();
+            GravityClimbCreate.LOGGER.warn("Gravity Climb: cannot hold ships on zone walls, turned off until restart", e);
+        }
+    }
+
+    /**
      * Толчок за один шаг, в осях мира: масса * (тяга зоны - обычная) * время. Сила зоны 1 - как обычное притяжение.
      * The push for one step, along the world axes: mass * (the zone's pull - the ordinary one) * time. Zone strength 1 is ordinary gravity.
      */
-    static Vec3 push(GravityZone zone, double mass, double seconds, ShipConfig cfg) {
+    static Vec3 push(GravityZone zone, double mass, double seconds, Ships cfg) {
         Vec3 pull = GravityField.vec(zone.direction()).scale(zone.strength());
-        return pull.add(0.0, 1.0, 0.0).scale(cfg.gravity * cfg.force * mass * seconds);
+        return pull.add(0.0, 1.0, 0.0).scale(cfg.gravity() * cfg.force() * mass * seconds);
     }
 
     /**
@@ -299,84 +399,6 @@ final class ShipZones {
         if (!now.equals(was == null ? "" : was) && DebugLog.on(false)) {
             GravityClimbCreate.LOGGER.info("[Climb ship zone] ship {}: zone '{}' -> '{}', centre {}, mass {}", ship.getUniqueId(),
                     was == null ? "" : was, now, centre, String.format("%.2f", mass));
-        }
-    }
-
-    /**
-     * Настройки, файл config/gravity_climb_ships.json. Перечитывается во время игры, пересборка не нужна.
-     *  enabled - тянут ли зоны корабли;
-     *  gravity - обычное притяжение Sable, м/с2 (у него 11; если датапак его поменял - поставить то же число);
-     *  force   - множитель толчка: 1 - по расчёту, 0.5 - вдвое слабее;
-     *  before  - какая доля толчка даётся до шага физики. При силе зоны 0 корабль должен висеть: всплывает - уменьшить, тонет - увеличить.
-     *  drag    - сопротивление воздуха Sable (universal_drag, по умолчанию 0.09); если датапак его поменял - поставить то же число.
-     * Settings, the file config/gravity_climb_ships.json. Re-read while the game runs, no rebuild is needed.
-     *  enabled - whether zones pull ships;
-     *  gravity - Sable's ordinary gravity, m/s2 (11 by default; if a datapack changed it - put the same number);
-     *  force   - the push multiplier: 1 - as computed, 0.5 - half as strong;
-     *  before  - what share of the push is given before the physics step. At zone strength 0 a ship must hang: floats up - decrease, sinks -
-     *            increase;
-     *  drag    - Sable's air drag (universal_drag, 0.09 by default); if a datapack changed it - put the same number.
-     */
-    static final class ShipConfig {
-        boolean enabled = true;
-        double gravity = 11.0;
-        double force = 1.0;
-        double before = 0.5; // подобрано автором в игре 27.12 / chosen by the author in the game
-        double drag = 0.09;
-
-        private JsonObject toJson() {
-            JsonObject o = new JsonObject();
-            o.addProperty("enabled", enabled);
-            o.addProperty("gravity", gravity);
-            o.addProperty("force", force);
-            o.addProperty("before", before);
-            o.addProperty("drag", drag);
-            return o;
-        }
-
-        private static void write(Path file, ShipConfig c) throws java.io.IOException {
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(c.toJson()));
-        }
-
-        private static ShipConfig current = new ShipConfig();
-        private static long stamp = Long.MIN_VALUE;
-        private static long checkedAt = Long.MIN_VALUE;
-
-        static ShipConfig get() {
-            long now = System.currentTimeMillis();
-            if (checkedAt != Long.MIN_VALUE && now - checkedAt < 1000L) {
-                return current;
-            }
-            checkedAt = now;
-            Path file = FMLPaths.CONFIGDIR.get().resolve("gravity_climb_ships.json");
-            try {
-                if (!Files.exists(file)) {
-                    write(file, current);
-                }
-                long time = Files.getLastModifiedTime(file).toMillis();
-                if (time != stamp) {
-                    stamp = time; // ошибку в файле сообщаем один раз, до следующей правки / an error is reported once, until the next edit
-                    JsonObject o = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-                    ShipConfig c = new ShipConfig();
-                    if (o.has("enabled")) c.enabled = o.get("enabled").getAsBoolean();
-                    if (o.has("gravity")) c.gravity = Math.clamp(o.get("gravity").getAsDouble(), 0.0, 100.0);
-                    if (o.has("force")) c.force = Math.clamp(o.get("force").getAsDouble(), 0.0, 5.0);
-                    if (o.has("before")) c.before = Math.clamp(o.get("before").getAsDouble(), 0.0, 1.0);
-                    if (o.has("drag")) c.drag = Math.clamp(o.get("drag").getAsDouble(), 0.0, 10.0);
-                    current = c;
-                    if (!o.has("before") || !o.has("drag")) {
-                        // файл от прошлой версии: дописать новые настройки / a file from a previous version: add the new settings
-                        write(file, c);
-                        stamp = Files.getLastModifiedTime(file).toMillis();
-                    }
-                    GravityClimbCreate.LOGGER.info("Gravity Climb: ship zone config loaded (enabled {}, gravity {}, force {}, before {}, drag {})",
-                            c.enabled, c.gravity, c.force, c.before, c.drag);
-                }
-            } catch (Exception e) {
-                GravityClimbCreate.LOGGER.warn("Gravity Climb: cannot read config/gravity_climb_ships.json, keeping previous values: {}",
-                        e.toString());
-            }
-            return current;
         }
     }
 }

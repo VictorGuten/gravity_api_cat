@@ -21,10 +21,11 @@ public class GravityClimbCreate {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     /**
-     * Конструктор аддона. Сам ничего не подключает - только подписывается на этап «общая настройка».
+     * Конструктор аддона. Подписывается на этап «общая настройка» и подключает файл настроек.
      */
     public GravityClimbCreate(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(GravityClimbCreate::onCommonSetup);
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, AddonSettings.SERVER_SPEC); // 29.12
     }
 
     /**

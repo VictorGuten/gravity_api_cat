@@ -962,6 +962,11 @@ public final class ClimbLogic {
                 s.debugInfo = s.debugInfo + " | no room to turn the hitbox";
             }
         }
+        if (attached && (s.carrier == null ? target.y < 0.999 : !s.attached)) {
+            // 29.12: на обычной стене - каждый тик, на постройке - один раз, когда ухватился: дальше её скорость нужна для прыжка
+            // on an ordinary wall - every tick, on a structure - once, when he has grabbed it: later its speed is needed for a jump
+            dropInherited.accept(p);
+        }
         s.attached = attached;
         s.surfaceNormal = target;
         if (!attached) {
@@ -1116,12 +1121,56 @@ public final class ClimbLogic {
      * itself (Sable: bind to the ship), so that both the server and other players see him on the ship.
      */
     public static void holdOnServer(Player p, ClimbState s) {
+        if (s.pearlTicks > 0) {
+            s.pearlTicks--; // только что улетел жемчугом (letGoForPearl) / has just flown away with a pearl (letGoForPearl)
+            return;
+        }
         if (!s.active() || !s.attached || s.netCarrierKey == null) {
             return;
         }
         MovingSurface c = MovingSurfaces.resolve(p.level(), s.netCarrierKey);
         if (c != null && c.isValid()) {
             c.holdPlayer(p);
+        }
+    }
+
+    /**
+     * 29.12: жемчуг уносит игрока - забыть постройку (штуку Create, корабль Sable), к которой он прилип. Раньше мод принимал
+     * перенос ближе 16 блоков за обычный сдвиг и ставил игрока обратно на запомненное место постройки.
+     * Вызывается на сервере (перед самим переносом) и на клиенте (пакет GrabS2C приходит раньше новой позиции). Поза остаётся,
+     * дальше игрок хватается за то, куда попал, - хоть за ту же постройку. Сервер ещё несколько тиков не привязывает его сам:
+     * по сети могут идти старые данные клиента.
+     * A pearl takes the player away - forget the structure (a Create contraption, a Sable ship) he is attached to. Before, the
+     * mod took a move shorter than 16 blocks for an ordinary shift and put the player back at the remembered place of the
+     * structure. Called on the server (right before the teleport) and on the client (the GrabS2C packet comes before the new
+     * position). The pose stays, then the player grabs what he has hit - even the same structure. For several more ticks the
+     * server does not bind him: old data of the client may still be on the way.
+     */
+    public static void letGoForPearl(Player p, ClimbState s) {
+        if (p.level().isClientSide) {
+            if (s.carrier != null) {
+                s.carrier.releasePlayer(p);
+            }
+            if (s.nativeDeck != null) {
+                s.nativeDeck.releasePlayer(p);
+            }
+            s.carrier = null;
+            s.carrierSaved = null;
+            s.carrierLocal = null;
+            s.carrierWorld = null;
+            s.carrierFrameLocal = null;
+            s.carrierPreValid = false;
+            s.shipPointLocal = null;
+            s.nativeDeck = null;
+            s.deckJump = null;
+            s.movingGraceTicks = 0;
+        } else {
+            MovingSurface c = s.netCarrierKey == null ? null : MovingSurfaces.resolve(p.level(), s.netCarrierKey);
+            if (c != null) {
+                c.releasePlayer(p);
+            }
+            s.netCarrierKey = null;
+            s.pearlTicks = 10;
         }
     }
 
@@ -2563,6 +2612,13 @@ public final class ClimbLogic {
         BlockPos pos = MovingSurfaces.realBlock(p, BlockPos.containing(c.box.getCenter()));
         return pos != null && SurfaceMotions.motionAt(p, pos, p.level().getBlockState(pos), c.normal) != null;
     }
+
+    /**
+     * 29.12: игрок ухватился - забыть скорость, которую другой мод хранит с прошлой постройки. Ставит аддон (InheritedSpeed: Sable).
+     * The player has grabbed a surface - forget the speed another mod keeps from the previous structure. Set by the addon
+     * (InheritedSpeed: Sable).
+     */
+    public static volatile java.util.function.Consumer<Player> dropInherited = p -> {};
 
     /**
      * 20.12: блок, к которому прилип игрок, сам его двигает (лента Create и т.п., SurfaceMotions) - сдвинуть игрока

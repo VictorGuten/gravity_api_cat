@@ -1,3 +1,23 @@
 {
-  "fml.menu.mods.info.description.gravity_climb_create": "Аддон для Gravity Climb API: лазание по движущимся постройкам и лентам Create и по кораблям Create Aeronautics (Sable). Зоны гравитации тянут и сами корабли."
+  "fml.menu.mods.info.description.gravity_climb_create": "Аддон для Gravity Climb API: лазание по движущимся постройкам и лентам Create и по кораблям Create Aeronautics (Sable). Зоны гравитации тянут и сами корабли.",
+  "gravity_climb_create.configuration.title": "Gravity Climb: Create & Aeronautics",
+  "gravity_climb_create.configuration.section.gravity.climb.create.server.toml": "Правила мира",
+  "gravity_climb_create.configuration.section.gravity.climb.create.server.toml.title": "Правила мира",
+  "gravity_climb_create.configuration.ships": "Зоны и корабли Sable",
+  "gravity_climb_create.configuration.ships.button": "Открыть",
+  "gravity_climb_create.configuration.ships.tooltip": "Как зоны гравитации тянут корабли и конструкции Sable.",
+  "gravity_climb_create.configuration.enabled": "Зоны тянут корабли",
+  "gravity_climb_create.configuration.enabled.tooltip": "Тянут ли зоны гравитации сами корабли и конструкции Sable. Игроков на них зона тянет в любом случае.",
+  "gravity_climb_create.configuration.hold": "Не сползать по стене зоны",
+  "gravity_climb_create.configuration.hold.tooltip": "Конструкция, которую зона прижимает к стене, не сползает вниз по миру.",
+  "gravity_climb_create.configuration.rest": "Трение покоя на стене зоны",
+  "gravity_climb_create.configuration.rest.tooltip": "Медленнее этой скорости (блоков в секунду) конструкция на стене зоны стоит на месте. 0 - выключить. Если пропадают слабые удары - уменьшить.",
+  "gravity_climb_create.configuration.force": "Сила тяги",
+  "gravity_climb_create.configuration.force.tooltip": "Множитель тяги зоны: 1 - по расчёту, 0.5 - вдвое слабее.",
+  "gravity_climb_create.configuration.before": "Доля толчка до шага физики",
+  "gravity_climb_create.configuration.before.tooltip": "При силе зоны 0 корабль должен висеть: всплывает - уменьшить, тонет - увеличить.",
+  "gravity_climb_create.configuration.gravity": "Обычная гравитация Sable",
+  "gravity_climb_create.configuration.gravity.tooltip": "Блоков в секунду за секунду. Менять, только если датапак изменил гравитацию Sable: поставить то же число.",
+  "gravity_climb_create.configuration.drag": "Сопротивление воздуха Sable",
+  "gravity_climb_create.configuration.drag.tooltip": "universal_drag. Менять, только если датапак изменил его: поставить то же число."
 }

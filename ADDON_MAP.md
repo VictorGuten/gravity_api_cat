@@ -85,10 +85,66 @@ Sable calls a ship a `SubLevel`. Its blocks lie in the same world, very far away
 | `SubLevelPhysicsSystem` | закрытое поле / private field `pipeline` | Движок физики. Берём через отражение, это не открытая часть | The physics engine. Taken by reflection, it is not a public part |
 | `PhysicsPipeline` | `applyLinearAndAngularImpulse` | Толкнуть корабль целиком, без вращения, и разбудить его | Push the whole ship without turning it, and wake it up |
 | `PhysicsPipeline` | `getLinearVelocity` | Скорость корабля в мире: летит он или лежит (с 0.9.31) | The ship's speed in the world: whether it flies or lies (since 0.9.31) |
+| `PhysicsPipeline` | `teleport` | Вернуть постройку на съезд вниз по стене зоны (с 29.12) | Return a structure by its creep down a zone's wall (since 29.12) |
 | `ServerSubLevel` (он же / it is also `PhysicsPipelineBody`) | `getMassTracker` | Сам корабль на сервере и его масса | The ship itself on the server and its mass |
 | `MassData` | `getMass`, `getCenterOfMass` | Масса - сила толчка; центр масс - в какой он зоне. Центр может быть пустым | The mass - how strong the push is; the centre of mass - which zone it is in. The centre may be empty |
 | `SubLevelAccess` (Sable Companion) | `boundingBox` | Запасной центр, если центр масс вышел за корабль | A spare centre if the centre of mass got outside the ship |
 | `Pose3dc` (Sable Companion) | `orientation` | Повернуть направление зоны под наклон корабля | Turn the zone's direction to match the ship's tilt |
+
+**Как Sable считает гравитацию (выяснено 29.12) / How Sable computes gravity (found out on 29.12)**
+
+- **Гравитация одна на всё измерение, а не своя у каждой постройки.** Физика получает её при запуске: `PhysicsPipeline.init`
+  принимает гравитацию и сопротивление воздуха.
+  **Gravity is one for the whole dimension, not separate for each structure.** The physics gets it at startup:
+  `PhysicsPipeline.init` takes the gravity and the air drag.
+- **Узнать её** можно методом `DimensionPhysicsData.getGravity` (пакет `dev.ryanhcode.sable.physics.config.dimension_physics`).
+  Точку `pos` он принимает, но сейчас не использует: ответ одинаков для любого места. Сама физика спрашивает его без точки.
+  **It can be read** with `DimensionPhysicsData.getGravity` (package `dev.ryanhcode.sable.physics.config.dimension_physics`). It takes a point `pos` but does not use it now: the
+  answer is the same everywhere. The physics itself asks without a point.
+- **Подменять ответ `getGravity` для зоны бесполезно:** постройка этого не почувствует. Почувствуют только те, кто
+  передаёт точку: парящие блоки (`FloatingBlockController`) и катапульта Create (`EjectorBlockEntityMixin`).
+  **Replacing the answer of `getGravity` for a zone is useless:** a structure will not feel it. Only the callers that pass a
+  point will: floating blocks and the Create ejector.
+- **Задать гравитацию одной постройке нечем:** в `PhysicsPipeline` и `PhysicsPipelineBody` такого метода не нашли, постоянной
+  силы на весь шаг тоже. Есть только разовые толчки: `applyImpulse`, `applyLinearAndAngularImpulse`. Поэтому `ShipZones` не
+  меняет гравитацию, а гасит её толчками для каждой постройки в зоне.
+  **There is no way to set gravity for one structure:** no such method was found in `PhysicsPipeline` and
+  `PhysicsPipelineBody`, nor a constant force for the whole step. There are only single pushes. So `ShipZones` does not change
+  gravity, it cancels it with pushes for each structure in a zone.
+
+**Сползание постройки по стене зоны / A structure sliding down a zone's wall**
+
+- **Что видно:** зона тянет к стене, постройка лежит на ней и медленно едет вниз по миру. `before` не влияет.
+  **What is seen:** a zone pulls to a wall, a structure lies on it and slowly moves down the world. `before` does not matter.
+- **Причина (по расчёту):** толчок даётся на границе шага, а Sable тянет вниз понемногу внутри шага. Прижим к стене
+  расходуется в начале шага, дальше трение не держит. Повторено на движке Rapier отдельно от игры.
+  **The cause (by computation):** the push is given at the step's border, while Sable pulls down little by little inside the
+  step. The pressing is used up at the start of the step, then friction does not hold. Reproduced on Rapier outside the game.
+- **Починка (идея автора, `ShipZones.holdOnWall`, проверена в игре 29.12):** пока постройка лежит на стене зоны, каждый шаг
+  возвращаем ровно тот съезд, который добавляет Sable, не больше: `0.5 * гравитация * время шага²`. Лишние толчки остаются.
+  Возвращаем **местом** (`teleport`): то же через скорость на Rapier не помогло. Выключить: `hold` в `gravity_climb_create-server.toml`.
+  **The fix (the author's idea, `ShipZones.holdOnWall`, tested in the game on 29.12):** while a structure lies on a zone's wall,
+  each step we return exactly the creep Sable adds and no more: `0.5 * gravity * step time²`. Extra pushes stay. We return the
+  **place** (`teleport`): doing the same through the speed did not help on Rapier. Turn off: `hold` in the same file.
+- **Трение покоя (там же, проверено в игре 29.12):** после починки постройка еле заметно уходила вбок. На Rapier так и без
+  нашей починки: погрешность трения копится. Всё, что медленнее `rest` (0.1 блока в секунду), считаем покоем и держим место.
+  **Friction at rest (same place, tested in the game on 29.12):** after the fix a structure drifted sideways a little. On Rapier
+  it does so without our fix too: the friction error adds up. Anything slower than `rest` (0.1 blocks per second) counts as rest.
+
+**Игрока тянет по стене после вращающейся постройки / The player is pulled along a wall after a spinning structure**
+
+- С вращающейся постройки жемчугом на обычную стену: прилип, но тянет вбок, даже если вращение остановить. На полу этого нет.
+  From a spinning structure to an ordinary wall with a pearl: attached, but pulled sideways even if the spin is stopped. Not on the
+  floor.
+- **Причина (найдена 29.12 ловушкой в логе, идея автора):** поле Sable `sable$inheritedVelocity` в `LivingEntity`. Sable
+  хранит в нём скорость покинутой постройки и прибавляет к каждому шагу, пока игрок не приземлится. Про стену он не знает.
+  **The cause (found on 29.12 by a trap in the log, the author's idea):** Sable's field `sable$inheritedVelocity` in
+  `LivingEntity`. Sable keeps the speed of the left structure there and adds it to every step until the player lands. It does not
+  know about walls.
+- **Починка (`sable/InheritedSpeed`, проверена в игре 29.12):** обнуляем поле через отражение: на обычной стене каждый тик, на
+  постройке один раз, когда игрок за неё ухватился.
+  **The fix (`sable/InheritedSpeed`, tested in the game on 29.12):** we zero the field by reflection: on an ordinary wall every tick,
+  on a structure once, when the player has grabbed it.
 
 > **Осторожно.** `EntityMovementExtension` - внутренняя часть Sable, в новой версии она может измениться. Тогда мод не
 > упадёт: запишет предупреждение в лог и будет везти игрока сам.
@@ -131,7 +187,9 @@ behaviour, not for a crash.
 | `contraption/RotatedOBB` | Тот же хитбокс для соседней штуки, на стыке двух. Только для своей гравитации без `/climb`: при `/climb` соседей считает ядро | The same hitbox for a neighbouring contraption, at a joint of two. Only for own gravity without `/climb`: with `/climb` the core handles neighbours |
 | `belt/BeltSurfaceMotion` | Лента везёт игрока по любой грани, как колесо: сверху вперёд, с торца вниз, снизу назад. Лента, лежащая на боку, не везёт | A belt carries the player on any face like a wheel: forward on top, down the end, back underneath. A belt lying on its side does not carry |
 | `belt/BeltSlopeSurfaces` | Наклонная лента для игрока - ровная плита, а не ступеньки. Плюс вставка на стыке двух наклонных лент и кубик на свободном конце (`Joint.cube`) | For the player a sloped belt is a flat slab, not steps. Also a bridge piece where two sloped belts meet and a cube at a free end (`Joint.cube`) |
-| `sable/ShipZones` | Зона гравитации в мире тянет сам корабль (с 0.9.30). Настройки: `config/gravity_climb_ships.json` | A gravity zone in the world pulls the ship itself (since 0.9.30). Settings: `config/gravity_climb_ships.json` |
+| `AddonSettings` | Настройки аддона (с 29.12): в игре через список модов или `config/gravity_climb_create-server.toml` | The addon's settings (since 29.12): in the game through the mod list or `config/gravity_climb_create-server.toml` |
+| `sable/InheritedSpeed` | Сбрасывает скорость, которую Sable хранит у игрока с прошлой постройки (с 29.12) | Drops the speed Sable keeps for the player from the previous structure (since 29.12) |
+| `sable/ShipZones` | Зона гравитации в мире тянет сам корабль (с 0.9.30). Настройки: `config/gravity_climb_create-server.toml` | A gravity zone in the world pulls the ship itself (since 0.9.30). Settings: `config/gravity_climb_create-server.toml` |
 | `sable/SableSurfaces` | Показывает ядру корабли Aeronautics как поверхности. С 0.9.23 ещё ищет ленту Create под ногами на корабле (`beltUnder`) и отдаёт её ход (`surfaceMotion`) | Shows Aeronautics ships to the core as surfaces. Since 0.9.23 also finds a Create belt underfoot on a ship (`beltUnder`) and gives its run (`surfaceMotion`) |
 
 Настройки / Settings: `config/gravity_climb_belt.json`. Плита / slab: `halfThickness`, `offset`. Вставка / bridge: `bridge`, `bridgeOut`,
@@ -215,9 +273,9 @@ mod settings (jumps - the personal one, ships - the one in the world rules); the
 | Лента не везёт или сбрасывает | A belt does not carry or throws off | `BeltSurfaceMotion`, `BeltMovementHandlerMixin` |
 | Трясёт на наклонной ленте или на стыке лент | Shaking on a sloped belt or at a belt joint | `BeltSlopeSurfaces`, `gravity_climb_belt.json` |
 | Сносит или дёргает на борту корабля | Slides off or jerks on a ship's side | `SableSurfaces`, ядро / core: `ClimbLogic.turnsHitbox`; в логе ищи `Sable ship` / look for `Sable ship` in the log |
-| Зона не тянет корабль | A zone does not pull a ship | `ShipZones`; `enabled` в / in `gravity_climb_ships.json`; в логе ищи `gravity zones cannot pull`, а с подробным логом - `Climb ship zone` / look for these lines in the logs |
-| Корабль в зоне тянет слишком сильно или слабо | A zone pulls a ship too hard or too weakly | `force`, `gravity` в / in `gravity_climb_ships.json` |
-| Корабль в зоне дрожит, а при силе 0 всплывает или тонет | A ship shakes in a zone, or floats up or sinks at strength 0 | `before` в / in `gravity_climb_ships.json`: всплывает - меньше, тонет - больше / floats up - less, sinks - more |
+| Зона не тянет корабль | A zone does not pull a ship | `ShipZones`; `enabled` в / in `gravity_climb_create-server.toml`; в логе ищи `gravity zones cannot pull`, а с подробным логом - `Climb ship zone` / look for these lines in the logs |
+| Корабль в зоне тянет слишком сильно или слабо | A zone pulls a ship too hard or too weakly | `force`, `gravity` в / in `gravity_climb_create-server.toml` |
+| Корабль в зоне дрожит, а при силе 0 всплывает или тонет | A ship shakes in a zone, or floats up or sinks at strength 0 | `before` в / in `gravity_climb_create-server.toml`: всплывает - меньше, тонет - больше / floats up - less, sinks - more |
 | Сломалось после обновления Create | Broke after a Create update | Раздел 4: могли переименовать метод / Section 4: a method may have been renamed |
 | Сломалось после обновления Sable | Broke after a Sable update | `SableSurfaces`, `EntityMovementExtension` |
 | Лазание по штукам или кораблям не включилось | Climbing on contraptions or ships did not turn on | В логе должны быть / the log must have `Create found`, `Sable found` (`GravityClimbCreate`) |

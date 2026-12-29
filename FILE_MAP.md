@@ -214,7 +214,10 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | `contraption/RotatedOBB` | Тот же хитбокс для соседней штуки (стык двух) | The same hitbox for the neighbouring contraption (a joint of two) |
 | `belt/BeltSurfaceMotion` | Лента везёт игрока по любой грани | A belt carries the player on any face |
 | `belt/BeltSlopeSurfaces` | Наклонная лента как ровная плита; файл gravity_climb_belt.json | A sloped belt as one flat slab; the gravity_climb_belt.json file |
-| `sable/ShipZones` | Зоны гравитации тянут сами корабли; файл gravity_climb_ships.json | Gravity zones pull the ships themselves; the gravity_climb_ships.json file |
+| `AddonSettings` | Настройки аддона: меню в игре и файл gravity_climb_create-server.toml | The addon's settings: the in-game menu and the gravity_climb_create-server.toml file |
+| `GravityClimbCreateClient` | Экран настроек аддона в списке модов | The addon's settings screen in the mod list |
+| `sable/InheritedSpeed` | Сбрасывает скорость, которую Sable хранит у игрока с прошлой постройки | Drops the speed Sable keeps for the player from the previous structure |
+| `sable/ShipZones` | Зоны гравитации тянут сами корабли, не дают им сползать по стене | Gravity zones pull the ships themselves and keep them from creeping down a wall |
 | `sable/SableSurfaces` | Корабли Aeronautics (Sable) | Aeronautics ships (Sable) |
 | `mixin/CompatMixinPlugin` | Включает вставки, только если нужный мод установлен | Applies mixins only if the needed mod is installed |
 | `mixin/create/AbstractContraptionEntityMixin` | Create не мешает игроку висеть на стене штуки | Create does not disturb a player on a contraption's wall |

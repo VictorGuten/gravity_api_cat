@@ -461,6 +461,7 @@ public final class ClimbNetwork {
         Player self = ctx.player();
         if (self != null) {
             ClimbState s = ClimbLogic.state(self);
+            ClimbLogic.letGoForPearl(self, s); // 29.12: отцепиться от постройки, иначе вернёт на неё / let go of the structure, otherwise it takes him back
             s.grabAssistTicks = Math.max(s.grabAssistTicks, Math.min(msg.ticks, 40));
             s.jumpCooldown = 0;
         }
