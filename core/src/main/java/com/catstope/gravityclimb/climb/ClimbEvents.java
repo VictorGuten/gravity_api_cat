@@ -80,11 +80,13 @@ public final class ClimbEvents {
     private static void sendIfChanged(Player p, ClimbState s) {
         s.ticksSinceSend++;
         boolean idle = !s.active() && ClimbState.isIdentity(s.frame) && ClimbState.isIdentity(s.lastSentFrame)
+                && ClimbState.isIdentity(s.bodyTilt) && ClimbState.isIdentity(s.lastSentBody)
                 && s.boxAxis == Direction.UP && s.lastSentAxis == Direction.UP;
         if (idle) {
             return;
         }
         Quaternionf q = s.frame;
+        Quaternionf body = s.bodyInFrame();
         ClimbNetwork.Carrier carrier = ClimbLogic.carrierForNet(p, s);
         byte pose = (byte) p.getPose().id();
         // 27.12: скорость ног - уже без того, что провезла лента или корабль (ClimbLogic.animateLegs)
@@ -92,6 +94,7 @@ public final class ClimbEvents {
         byte legs = (byte) Math.round(net.minecraft.util.Mth.clamp(p.walkAnimation.speed(), 0.0F, 2.0F) * ClimbState.LEGS_SCALE);
         Vec3 local = carrier.key() != null ? new Vec3(carrier.lx(), carrier.ly(), carrier.lz()) : Vec3.ZERO;
         boolean changed = Math.abs(q.dot(s.lastSentFrame)) < 0.999999F
+                || Math.abs(body.dot(s.lastSentBody)) < 0.999999F
                 || Math.abs(s.eyeOffset - s.lastSentEye) > 0.005F
                 || s.attached != s.lastSentAttached
                 || s.boxAxis != s.lastSentAxis
@@ -102,7 +105,8 @@ public final class ClimbEvents {
                 || (carrier.key() != null && local.distanceToSqr(s.lastSentLocal) > 1.0E-6);
         if (changed || s.ticksSinceSend >= 20) {
             PacketDistributor.sendToServer(new ClimbNetwork.StateC2S(s.attached, q.x, q.y, q.z, q.w, s.eyeOffset,
-                    (byte) s.boxAxis.get3DDataValue(), carrier, pose, legs));
+                    (byte) s.boxAxis.get3DDataValue(), carrier, pose, legs, body.x, body.y, body.z, body.w));
+            s.lastSentBody.set(body);
             s.lastSentPose = pose;
             s.lastSentLegs = legs;
             s.lastSentCarrier = carrier.key();
@@ -188,6 +192,25 @@ public final class ClimbEvents {
             event.setTargetY(t.y + off.y);
             event.setTargetZ(t.z + off.z);
         } // иначе места нет - остаётся ванильная точка / otherwise there is no room - the vanilla point stays
+    }
+
+    /**
+     * 31.12: ветер (заряд ветра, вихрь) толкает к голове игрока. Ваниль берёт высоту глаз, но X и Z от ног, и на стене толчок
+     * выходил вдоль неё, а не от неё. Сила прежняя, меняется только направление. Динамит и криперы - как были.
+     * Wind (a wind charge, a breeze) pushes towards the player's head. Vanilla takes the eye height, but X and Z of the feet,
+     * and on a wall the push went along it, not away from it. The strength is the same, only the direction changes. TNT and
+     * creepers are left as they were.
+     */
+    @SubscribeEvent
+    public static void onWindPush(net.neoforged.neoforge.event.level.ExplosionKnockbackEvent event) {
+        if (event.getAffectedEntity() instanceof Player p
+                && event.getExplosion().getBlockInteraction() == net.minecraft.world.level.Explosion.BlockInteraction.TRIGGER_BLOCK
+                && ClimbLogic.state(p).boxAxis != Direction.UP) {
+            Vec3 dir = p.getEyePosition().subtract(event.getExplosion().center());
+            if (dir.lengthSqr() > 1.0E-6) {
+                event.setKnockbackVelocity(dir.normalize().scale(event.getKnockbackVelocity().length()));
+            }
+        }
     }
 
     /**

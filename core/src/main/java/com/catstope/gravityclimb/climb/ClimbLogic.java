@@ -778,6 +778,7 @@ public final class ClimbLogic {
      */
     public static void preTickLocal(Player p, ClimbState s) {
         s.prevFrame.set(s.frame);
+        s.prevBodyTilt.set(s.bodyTilt);
         s.prevEyeOffset = s.eyeOffset;
         WallJump.tick(s);
         s.debugCarry = "";
@@ -987,18 +988,34 @@ public final class ClimbLogic {
             s.peekTarget = peekOnStructure(p, s);
         }
         Vec3 view = target;
-        if (attached && s.carrier == null && s.rideMove.lengthSqr() < 1.0E-10 && s.peekTarget == null) {
+        boolean smooth = Settings.cameraSmooth() > 0.0F; // 31.12: камера догоняет сама (CameraSpring) / the camera catches up by itself
+        if (!smooth && attached && s.carrier == null && s.rideMove.lengthSqr() < 1.0E-10 && s.peekTarget == null) {
             view = s.calmView.update(target, anchor(p));
         } else {
             s.calmView.reset();
         }
-        s.ruleUp = s.calmView.isCalm() ? CalmView.turn(s.ruleUp != null ? s.ruleUp : s.up(), target) : null;
+        // 31.12: камера медленнее обычной - правила поиска поверхности идут по своему «верху», а не за камерой
+        // the camera is slower than the ordinary one - the surface search rules follow their own "up", not the camera
+        s.ruleUp = s.calmView.isCalm() || smooth
+                ? CalmView.turn(s.ruleUp != null ? s.ruleUp : s.up(), target) : null;
         if (s.calmView.isCalm()) {
             s.debugInfo = s.debugInfo + " | calm view";
         }
         boolean turnedSeat = seat != null && seat != Direction.UP;
         if (!turnedSeat || !(p.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat)) {
-            rotateFrameToward(s, attached && s.peekTarget != null ? s.peekTarget : view, p.getYRot());
+            Vec3 to = attached && s.peekTarget != null ? s.peekTarget : view;
+            if (smooth) {
+                turnSmoothly(s, to, p.getYRot());
+            } else {
+                s.spring.reset();
+                s.frame.set(s.moveFrame()); // плавность только что выключили / smoothness has just been turned off
+                s.bodyTilt.identity();
+                rotateFrameToward(s.frame, to, p.getYRot(), Settings.cameraTurnSpeed(), Settings.cameraTurnMin(), Settings.cameraTurnMax());
+            }
+        }
+        if (turnedSeat) {
+            s.spring.reset();
+            s.bodyTilt.identity();
         }
         if (turnedSeat) {
             com.catstope.gravityclimb.zone.VehicleGravity.turnRider(p, s, seat);
@@ -1026,10 +1043,10 @@ public final class ClimbLogic {
      * the camera. Recomputed along the surface.
      */
     private static void fixWalkAndBob(Player p, ClimbState s) {
-        if (ClimbState.isIdentity(s.frame)) {
+        if (ClimbState.isIdentity(s.frame) && ClimbState.isIdentity(s.bodyTilt)) {
             return;
         }
-        Quaternionf toLocal = new Quaternionf(s.frame).conjugate();
+        Quaternionf toLocal = s.moveFrame().conjugate();
         Vec3 ride = rideThisTick(p, s); // 21.12: лента везёт - это не шаги / a belt carries him - these are not steps
         Vector3f d = toLocal.transform(new Vector3f((float) (p.getX() - p.xo - ride.x), (float) (p.getY() - p.yo - ride.y),
                 (float) (p.getZ() - p.zo - ride.z)));
@@ -1097,6 +1114,7 @@ public final class ClimbLogic {
             Quaternionf orient0 = MovingSurfaces.orientation(c);
             if (orient0 != null) {
                 s.frame.set(orient0.mul(s.netCarrierFrame, new Quaternionf()).normalize());
+                s.tiltFromNet();
             }
             return;
         }
@@ -1112,6 +1130,7 @@ public final class ClimbLogic {
         // cancel the vanilla smoothing toward the old position
         p.lerpTo(feet.x, feet.y, feet.z, p.getYRot(), p.getXRot(), 0);
         s.frame.set(orient.mul(s.netCarrierFrame, new Quaternionf()).normalize());
+        s.tiltFromNet();
     }
 
     /**
@@ -1178,6 +1197,8 @@ public final class ClimbLogic {
         s.prevFrame.set(s.frame);
         s.prevEyeOffset = s.eyeOffset;
         s.frame.set(s.netFrame);
+        s.prevBodyTilt.set(s.bodyTilt);
+        s.tiltFromNet(); // 31.12: модель поворачивается сразу, как у самого игрока / the model turns at once, as for the player himself
         s.eyeOffset = s.netEyeOffset;
     }
 
@@ -2313,6 +2334,8 @@ public final class ClimbLogic {
                 s.carrierRotating = true;
                 rot.normalize();
                 s.frame.premul(rot).normalize();
+                s.ruleUp = s.ruleUp == null ? null : rotate(rot, s.ruleUp);
+                s.bodyTilt.premul(rot).mul(rot.conjugate(new Quaternionf())).normalize();
                 Vec3 nOld = s.surfaceNormal;
                 s.surfaceNormal = rotate(rot, s.surfaceNormal);
                 // Хитбокс не поворачивается вместе со штукой (он всегда по осям мира): на наклонной поверхности
@@ -2923,6 +2946,8 @@ public final class ClimbLogic {
         if (Math.abs(rot.w) < 0.9999999F) {
             rot.normalize();
             s.frame.premul(rot).normalize();
+            s.ruleUp = s.ruleUp == null ? null : rotate(rot, s.ruleUp);
+            s.bodyTilt.premul(rot).mul(rot.conjugate(new Quaternionf())).normalize();
             s.surfaceNormal = rotate(rot, s.surfaceNormal);
             if (s.lockedTarget != null) {
                 s.lockedTarget = rotate(rot, s.lockedTarget);
@@ -3078,7 +3103,7 @@ public final class ClimbLogic {
             return null;
         }
         Vector3f v = localInput(strafe, forward, p.getYRot());
-        s.frame.transform(v);
+        s.moveFrame().transform(v);
         if (v.lengthSquared() < 1.0E-8F) {
             return null;
         }
@@ -3108,16 +3133,16 @@ public final class ClimbLogic {
      * the turn is the shortest one (parallel transport). On a flip of almost 180 degrees (fell off a ceiling) - a roll
      * around the look direction, so that the player keeps looking the same way.
      */
-    static void rotateFrameToward(ClimbState s, Vec3 target, float yawDeg) {
-        Vector3f u = s.frame.transform(new Vector3f(0.0F, 1.0F, 0.0F));
+    static void rotateFrameToward(Quaternionf frame, Vec3 target, float yawDeg, float speed, float minDeg, float maxDeg) {
+        Vector3f u = frame.transform(new Vector3f(0.0F, 1.0F, 0.0F));
         Vector3f t = new Vector3f((float) target.x, (float) target.y, (float) target.z).normalize();
         float angle = (float) Math.acos(Mth.clamp(u.dot(t), -1.0F, 1.0F));
         if (angle < 1.0E-4F) {
             return;
         }
-        float min = Settings.cameraTurnMin() * DEG;
-        float max = Settings.cameraTurnMax() * DEG;
-        float step = Math.min(angle, Math.min(max, Math.max(angle * Settings.cameraTurnSpeed(), min)));
+        float min = minDeg * DEG;
+        float max = maxDeg * DEG;
+        float step = Math.min(angle, Math.min(max, Math.max(angle * speed, min)));
 
         Vector3f axis;
         if (angle > 175.0F * DEG) {
@@ -3125,16 +3150,63 @@ public final class ClimbLogic {
             // точку, а не делал сальто
             // (almost) upside down, e.g. dropping from a ceiling: roll around the facing direction,
             // so the player keeps looking at the same spot instead of doing a somersault
-            axis = s.frame.transform(localInput(0.0, 1.0, yawDeg));
+            axis = frame.transform(localInput(0.0, 1.0, yawDeg));
             axis.sub(new Vector3f(t).mul(axis.dot(t)));
             if (axis.lengthSquared() < 1.0E-8F) {
-                axis = s.frame.transform(new Vector3f(1.0F, 0.0F, 0.0F));
+                axis = frame.transform(new Vector3f(1.0F, 0.0F, 0.0F));
             }
         } else {
             axis = u.cross(t, new Vector3f());
         }
         axis.normalize();
-        s.frame.premul(new Quaternionf().rotationAxis(step, axis)).normalize();
+        frame.premul(new Quaternionf().rotationAxis(step, axis)).normalize();
+    }
+
+    /**
+     * 31.12: плавная камера: рамка модели поворачивается к to с обычной скоростью, как раньше поворачивалось всё, а рамка камеры
+     * догоняет её на пружине.
+     * The smooth camera: the model's frame turns to to at the ordinary speed, as everything used to turn, and the camera frame catches
+     * up with it on a spring.
+     */
+    private static void turnSmoothly(ClimbState s, Vec3 to, float yawDeg) {
+        Quaternionf body = s.moveFrame();
+        Vector3f up = body.transform(new Vector3f(0.0F, 1.0F, 0.0F));
+        boolean flipping = up.x * to.x + up.y * to.y + up.z * to.z < -0.77 * to.length(); // дальше 140 градусов / farther than 140 degrees
+        rotateFrameToward(body, to, yawDeg, (float) CalmView.RULE_SPEED, (float) CalmView.RULE_MIN, (float) CalmView.RULE_MAX);
+        if (s.spring.step(s.frame, body, flipping, Settings.cameraSmooth() * 20.0F, Settings.cameraLag())) {
+            s.bodyTilt.identity();
+        } else {
+            s.bodyTilt.set(body).mul(s.frame.conjugate(new Quaternionf())).normalize();
+        }
+    }
+
+    /**
+     * 31.12: точка тела, посчитанная по рамке камеры, -> где она на нарисованной модели (поворот вокруг кубика у ног).
+     * A point of the body computed by the camera frame -> where it is on the drawn model (a turn around the foot cube).
+     */
+    public static Vec3 onModel(Player p, float partialTick, Vec3 point) {
+        ClimbState s = state(p);
+        if (ClimbState.isIdentity(s.bodyTilt) && ClimbState.isIdentity(s.prevBodyTilt)) {
+            return point;
+        }
+        Vec3 a = anchorLerp(p, partialTick);
+        return a.add(rotate(s.prevBodyTilt.slerp(s.bodyTilt, Math.min(partialTick, 1.0F), new Quaternionf()), point.subtract(a)));
+    }
+
+    /**
+     * 31.12: рамка для отрисовки модели: при плавной камере модель впереди неё. Null - всё как в ванилле.
+     * The frame for drawing the model: with the smooth camera the model is ahead of it. Null - everything is as in vanilla.
+     */
+    public static Quaternionf modelFrame(Player p, float partialTick) {
+        ClimbState s = state(p);
+        Quaternionf frame = renderFrame(p, partialTick);
+        if (ClimbState.isIdentity(s.bodyTilt) && ClimbState.isIdentity(s.prevBodyTilt)) {
+            return frame;
+        }
+        if (frame == null) {
+            frame = renderFrameAny(p, s, partialTick);
+        }
+        return frame.premul(s.prevBodyTilt.slerp(s.bodyTilt, Math.min(partialTick, 1.0F), new Quaternionf())).normalize();
     }
 
     /**
@@ -3281,6 +3353,29 @@ public final class ClimbLogic {
     // movement
 
     /**
+     * 31.12: в воздухе летит ваниль, и она управляет по yaw. Пока рамка не выпрямилась (только что сошёл со стены), переводим клавиши
+     * так, чтобы «вперёд» осталось тем же, что на стене.
+     * In the air vanilla flies the player and steers by yaw. Until the frame has straightened up (just left a wall), the keys are
+     * converted so that "forward" stays the same as on the wall.
+     */
+    public static Vec3 airInput(Player p, Vec3 input) {
+        ClimbState s = state(p);
+        if (!p.isControlledByLocalInstance() || !p.level().isClientSide || s.attached || s.hasCustomGravity() || WallJump.flying(s)
+                || DeckJump.flying(s) || s.standsStraight() || !physicsActive(p, s) || input.x * input.x + input.z * input.z < 1.0E-7) {
+            return input;
+        }
+        Vector3f w = s.moveFrame().transform(localInput(input.x, input.z, p.getYRot()));
+        double flat = Math.sqrt(w.x * w.x + w.z * w.z), len = Math.sqrt(input.x * input.x + input.z * input.z);
+        if (flat < 0.3 * len) {
+            return input; // «вперёд» смотрит почти вверх или вниз / "forward" points almost up or down
+        }
+        // обратно из мира в клавиши: поворот, обратный localInput / back from the world to the keys: the reverse of localInput
+        float yaw = p.getYRot() * DEG;
+        double sin = Mth.sin(yaw), cos = Mth.cos(yaw), x = w.x * len / flat, z = w.z * len / flat;
+        return new Vec3(x * cos + z * sin, input.y, z * cos - x * sin);
+    }
+
+    /**
      * Движение по стене/потолку вместо ванильного travel. Возвращает true, если ваниль надо пропустить.
      * На ровном полу с вертикальной рамкой работает ваниль. Особенности: сцепление на рёбрах как у
      * обычного блока (лёд не раскачивает); прилипание на рёбрах не сильнее ходьбы (гиганты не застревают);
@@ -3334,7 +3429,7 @@ public final class ClimbLogic {
         Vec3 n = s.surfaceNormal;
         // обычный пол и ровная рамка: пусть ваниль делает всё как всегда
         // plain floor and upright frame: let vanilla do exactly what it always does
-        if (!s.hasCustomGravity() && n.y > 0.999 && s.upY() > 0.999F) {
+        if (!s.hasCustomGravity() && n.y > 0.999 && s.standsStraight()) {
             return false;
         }
 
@@ -3364,7 +3459,7 @@ public final class ClimbLogic {
         if (lenSq >= 1.0E-7) {
             Vec3 in = (lenSq > 1.0 ? input.normalize() : input).scale(speed);
             Vector3f w = localInput(in.x, in.z, p.getYRot());
-            s.frame.transform(w);
+            s.moveFrame().transform(w); // 31.12: по модели, а не по отстающей камере / by the model, not by the lagging camera
             move = new Vec3(w.x, w.y, w.z);
             // оставить вдоль поверхности, той же длины
             // keep it on the surface, same length
@@ -3539,7 +3634,7 @@ public final class ClimbLogic {
         if (lenSq >= 1.0E-7 && (!p.isShiftKeyDown() || sneakWalk)) {
             Vec3 in = (lenSq > 1.0 ? input.normalize() : input).scale(speed);
             Vector3f w = localInput(in.x, in.z, p.getYRot());
-            s.frame.transform(w);
+            s.moveFrame().transform(w); // 31.12: по модели, а не по отстающей камере / by the model, not by the lagging camera
             moveL = c.dirToLocal(new Vec3(w.x, w.y, w.z));
             double len = moveL.length();
             Vec3 tangent = moveL.subtract(nL.scale(moveL.dot(nL)));
@@ -4509,7 +4604,7 @@ public final class ClimbLogic {
             return false;
         }
         Vec3 n = s.surfaceNormal;
-        if (!s.hasCustomGravity() && n.y > 0.999 && s.upY() > 0.999F) {
+        if (!s.hasCustomGravity() && n.y > 0.999 && s.standsStraight()) {
             s.jumpCooldown = 2;
             if (DeckJump.start(p, s)) {
                 // 26.12: ровная палуба корабля. Отцепиться сразу, иначе наш шаг в этом же тике погасил бы скорость прыжка
@@ -4550,7 +4645,7 @@ public final class ClimbLogic {
         Vec3 jump = tangential.add(n.scale(power));
         if (p.isSprinting()) {
             Vector3f fwd = localInput(0.0, 1.0, p.getYRot());
-            s.frame.transform(fwd);
+            s.moveFrame().transform(fwd);
             jump = jump.add(fwd.x * 0.2, fwd.y * 0.2, fwd.z * 0.2);
         }
         boolean deck = n.y >= WallJump.FLOOR && DeckJump.start(p, s); // 26.12: прыжок с палубы корабля / a jump off a ship's deck
@@ -4579,6 +4674,57 @@ public final class ClimbLogic {
         s.lockedTarget = null;
         CommonHooks.onLivingJump(p);
         return true;
+    }
+
+    /**
+     * Толчок ветра слабее этого (блоков за тик, от поверхности) не отцепляет.
+     * A wind push weaker than this (blocks per tick, away from the surface) does not detach.
+     */
+    private static final double BLOW_OFF = 0.2;
+
+    /**
+     * 31.12: заряд ветра отрывает от стены и потолка (клиент, сразу после того как игра прибавила толчок knock к скорости).
+     * Пока игрок прилип, tryTravel поворачивает скорость «от поверхности» вдоль неё, и ветер не мог его оторвать. Отцепляем так
+     * же, как прыжок (tryJump), но со скоростью толчка. На обычном полу всё делает ваниль.
+     * A wind charge tears the player off walls and ceilings (client, right after the game has added the push knock to the
+     * speed). While he is attached, tryTravel turns the speed "away from the surface" along it, and wind could not tear him off.
+     * We detach him the same way as a jump (tryJump), but with the speed of the push. On an ordinary floor vanilla does it all.
+     */
+    public static void blowOff(Player p, Vec3 knock) {
+        ClimbState s = state(p);
+        if (!s.attached || !physicsActive(p, s)) {
+            return;
+        }
+        Vec3 n = s.surfaceNormal;
+        if (knock.dot(n) < BLOW_OFF) {
+            return; // толкает вдоль поверхности или в неё / pushes along the surface or into it
+        }
+        if (s.carrier == null && !s.hasCustomGravity() && n.y > 0.999 && s.standsStraight()) {
+            return;
+        }
+        Vec3 v = p.getDeltaMovement();
+        double into = v.subtract(knock).dot(n);
+        if (into < 0.0) {
+            v = v.subtract(n.scale(into)); // прижатие к стене не должно съедать толчок / pressing to the wall must not eat the push
+        }
+        boolean deck = n.y >= WallJump.FLOOR && DeckJump.start(p, s);
+        if (deck) {
+            v = v.add(s.deckThrow);
+        }
+        p.setDeltaMovement(v);
+        p.hasImpulse = true;
+        p.setOnGround(false);
+        if (s.carrier != null && !deck) {
+            s.detachTicks = Settings.detachWatchTicks();
+            s.detachNormal = n;
+            s.detachPower = (float) v.dot(n);
+            s.carrier.releasePlayer(p);
+        }
+        WallJump.start(s, n);
+        s.jumpCooldown = Settings.jumpCooldown();
+        s.attached = false;
+        s.lockedTarget = null;
+        s.lockTicks = 0;
     }
 
     /**
@@ -4621,7 +4767,7 @@ public final class ClimbLogic {
             return false;
         }
         ClimbState s = state(p);
-        return s.active() && (s.upY() < 0.999F || s.surfaceNormal.y < 0.999);
+        return s.active() && (!s.standsStraight() || s.surfaceNormal.y < 0.999);
     }
 
     /**
@@ -4630,7 +4776,7 @@ public final class ClimbLogic {
      */
     public static boolean overridesSpeedFactor(Player p) {
         ClimbState s = state(p);
-        return s.active() && s.attached && (s.upY() < 0.999F || s.surfaceNormal.y < 0.999);
+        return s.active() && s.attached && (!s.standsStraight() || s.surfaceNormal.y < 0.999);
     }
 
 
@@ -4640,7 +4786,7 @@ public final class ClimbLogic {
      */
     public static boolean blocksEdgeBackOff(Player p) {
         ClimbState s = state(p);
-        return s.active() && (s.upY() < 0.999F || s.surfaceNormal.y < 0.999);
+        return s.active() && (!s.standsStraight() || s.surfaceNormal.y < 0.999);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -4785,12 +4931,25 @@ public final class ClimbLogic {
     }
 
     /**
+     * 31.12: направление из мира - в локальную рамку игрока (null, если рамка не повёрнута). Обратное к localToWorld.
+     * A direction from the world to the player's local frame (null if the frame is not turned). The reverse of localToWorld.
+     */
+    public static Vec3 worldToLocal(Player p, Vec3 world) {
+        ClimbState s = state(p);
+        if (ClimbState.isIdentity(s.frame)) {
+            return null;
+        }
+        Vector3f v = s.frame.transformInverse(new Vector3f((float) world.x, (float) world.y, (float) world.z));
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    /**
      * Куда повернуть тело: по движению, измеренному вдоль поверхности (ваниль берёт X/Z мира).
      * Where to turn the body: by the movement measured along the surface (vanilla takes the world's X/Z).
      */
     public static float localBodyYaw(Player p, float vanilla) {
         ClimbState s = state(p);
-        if (ClimbState.isIdentity(s.frame) && s.ownStepTick != p.tickCount) {
+        if (ClimbState.isIdentity(s.frame) && ClimbState.isIdentity(s.bodyTilt) && s.ownStepTick != p.tickCount) {
             return vanilla; // 26.12: на ровной палубе корабля - по своему шагу, а не по ходу корабля / on a level ship deck - by one's own step, not by the ship's run
         }
         // 21.12: лента везёт - тело к её ходу не разворачиваем
@@ -4798,7 +4957,7 @@ public final class ClimbLogic {
         Vec3 ride = rideThisTick(p, s);
         Vector3f d = new Vector3f((float) (p.getX() - p.xo - ride.x), (float) (p.getY() - p.yo - ride.y),
                 (float) (p.getZ() - p.zo - ride.z));
-        new Quaternionf(s.frame).conjugate().transform(d);
+        s.moveFrame().conjugate().transform(d);
         float lenSq = d.x * d.x + d.z * d.z;
         float result = p.yBodyRot;
         if (lenSq > 0.0025F) {

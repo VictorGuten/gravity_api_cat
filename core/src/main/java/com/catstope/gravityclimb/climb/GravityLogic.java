@@ -332,7 +332,7 @@ public final class GravityLogic {
         }
         Vec3 in = (lenSq > 1.0 ? input.normalize() : input).scale(speed);
         Vector3f w = ClimbLogic.localInput(in.x, in.z, p.getYRot());
-        s.frame.transform(w);
+        s.moveFrame().transform(w);
         Vec3 move = new Vec3(w.x, w.y, w.z);
         // только вдоль «пола», не вверх-вниз по гравитации
         // only along the "floor", not up or down by gravity

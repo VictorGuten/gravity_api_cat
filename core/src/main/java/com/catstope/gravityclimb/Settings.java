@@ -43,6 +43,37 @@ public final class Settings {
         }
     }
 
+    /**
+     * 31.12: защита от укачивания. Числа - плавность камеры в секундах и порог отставания в градусах: модель поворачивается сразу, камера её догоняет
+     * (climb/CameraSpring). 0 - камера поворачивается вместе с моделью. На прилипание не влияет: поверхность мод ищет по отдельному
+     * «верху» с обычной скоростью (ClimbState.ruleUp).
+     * Motion sickness protection. The numbers are the camera smoothness in seconds and the lag limit in degrees: the model turns at once, the camera catches up
+     * with it (climb/CameraSpring). 0 - the camera turns together with the model. Does not affect sticking: the mod looks for the
+     * surface by a separate "up" with the ordinary speed (ClimbState.ruleUp).
+     */
+    public enum CameraComfort implements TranslatableEnum {
+        /** Самая спокойная. / The calmest. */
+        NEWCOMER(0.5F, 45.0F),
+        /** Обычная. / The ordinary one. */
+        USED(0.3F, 45.0F),
+        /** Как было до 31.12. / As it was before. */
+        ASTRONAUT(0.0F, 0.0F),
+        /** Свои числа - ползунки ниже. / Own numbers - the sliders below. */
+        CUSTOM(0.0F, 0.0F);
+
+        final float smooth, lag;
+
+        CameraComfort(float smooth, float lag) {
+            this.smooth = smooth;
+            this.lag = lag;
+        }
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("gravity_climb_api.configuration.cameraComfort." + this.name().toLowerCase(Locale.ROOT));
+        }
+    }
+
     private static final ModConfigSpec.Builder CLIENT = new ModConfigSpec.Builder();
 
     private static final ModConfigSpec.EnumValue<FireUp> GRAVITY_FIRE = CLIENT
@@ -79,23 +110,41 @@ public final class Settings {
         CLIENT.comment("Поворот камеры при лазании и смене гравитации.", "Camera turning when climbing or changing gravity.").translation("gravity_climb_api.configuration.camera").push("camera");
     }
 
+    private static final ModConfigSpec.EnumValue<CameraComfort> CAMERA_COMFORT = CLIENT
+            .comment("Защита от укачивания: NEWCOMER - новичок, самая спокойная камера; USED - привык; ASTRONAUT - космонавт, быстрая камера без сглаживания; CUSTOM - свои числа ниже.",
+                    "Motion sickness protection: NEWCOMER - the calmest camera; USED - the ordinary one; ASTRONAUT - a fast camera without smoothing; CUSTOM - your own numbers below.")
+            .translation("gravity_climb_api.configuration.cameraComfort")
+            .defineEnum("cameraComfort", CameraComfort.USED);
+
+    private static final ModConfigSpec.DoubleValue CAMERA_SMOOTH = CLIENT
+            .comment("Только для CUSTOM. Плавность камеры в секундах: модель поворачивается сразу, камера догоняет. 0.3 - как USED, 0.5 - как NEWCOMER. 0 - без плавности, тогда действуют три числа ниже.",
+                    "Only for CUSTOM. Camera smoothness in seconds: the model turns at once, the camera catches up. 0.3 - like USED, 0.5 - like NEWCOMER. 0 - no smoothness, then the three numbers below work.")
+            .translation("gravity_climb_api.configuration.cameraSmooth")
+            .defineInRange("cameraSmooth", 0.3, 0.0, 0.7);
+
+    private static final ModConfigSpec.DoubleValue CAMERA_LAG = CLIENT
+            .comment("Только для CUSTOM. Порог: на сколько градусов плавная камера может надолго отстать от модели (например, если идти вокруг столбика). Меньше - камера ближе к модели, но поворачивается резче.",
+                    "Only for CUSTOM. The limit: by how many degrees the smooth camera may lag behind the model for long (for example, when walking around a post). Smaller - closer to the model, but sharper turns.")
+            .translation("gravity_climb_api.configuration.cameraLag")
+            .defineInRange("cameraLag", 45.0, 20.0, 80.0);
+
     private static final ModConfigSpec.DoubleValue ROTATION_FACTOR = CLIENT
-            .comment("Какую часть оставшегося угла камера и модель проходят за тик при смене поверхности: 0.1 - плавно и медленно, 1 - почти сразу.",
-                    "Part of the remaining angle the camera and the model turn per tick when the surface changes: 0.1 - slow and smooth, 1 - almost at once.")
+            .comment("Только для CUSTOM с плавностью 0. Какую часть оставшегося угла камера и модель проходят за тик при смене поверхности: 0.1 - плавно и медленно, 1 - почти сразу.",
+                    "Only for CUSTOM with smoothness 0. Part of the remaining angle the camera and the model turn per tick when the surface changes: 0.1 - slow and smooth, 1 - almost at once.")
             .translation("gravity_climb_api.configuration.cameraTurnSpeed")
             .defineInRange("cameraTurnSpeed", 0.35, 0.1, 1.0);
 
     private static final ModConfigSpec.DoubleValue ROTATION_MIN_DEG = CLIENT
-            .comment("Не меньше стольких градусов за тик, чтобы конец поворота не тянулся.",
-                    "At least this many degrees per tick, so that the end of the turn does not drag on.")
+            .comment("Только для CUSTOM с плавностью 0. Не меньше стольких градусов за тик, чтобы конец поворота не тянулся.",
+                    "Only for CUSTOM with smoothness 0. At least this many degrees per tick, so that the end of the turn does not drag on.")
             .translation("gravity_climb_api.configuration.cameraTurnMin")
             .defineInRange("cameraTurnMin", 4.0, 1.0, 15.0);
 
     private static final ModConfigSpec.DoubleValue ROTATION_MAX_DEG = CLIENT
-            .comment("Не больше стольких градусов за тик. Если укачивает - уменьшить. При 30 поворот на 90 градусов занимает около 8 тиков (0.4 с).",
-                    "At most this many degrees per tick. Lower it if you get motion sick. With 30 a 90 degree turn takes about 8 ticks (0.4 s).")
+            .comment("Только для CUSTOM с плавностью 0. Не больше стольких градусов за тик. Если укачивает - уменьшить. При 30 поворот на 90 градусов занимает около 8 тиков (0.4 с).",
+                    "Only for CUSTOM with smoothness 0. At most this many degrees per tick. Lower it if you get motion sick. With 30 a 90 degree turn takes about 8 ticks (0.4 s).")
             .translation("gravity_climb_api.configuration.cameraTurnMax")
-            .defineInRange("cameraTurnMax", 30.0, 15.0, 90.0);
+            .defineInRange("cameraTurnMax", 30.0, 5.0, 90.0);
 
     private static final ModConfigSpec.DoubleValue CAMERA_CLEARANCE = CLIENT
             .comment("Сколько блоков оставлять между камерой и блоком над головой. Слишком мало - камера может просвечивать сквозь блок.",
@@ -351,19 +400,36 @@ public final class Settings {
         return value(CLIENT_SPEC, GRAVITY_FIRE) == FireUp.BODY;
     }
 
+    /** Выбранная защита от укачивания. / The chosen motion sickness protection. */
+    public static CameraComfort cameraComfort() {
+        return value(CLIENT_SPEC, CAMERA_COMFORT);
+    }
+
+    /** Плавность камеры в секундах, 0 - выключена. / Camera smoothness in seconds, 0 - off. */
+    public static float cameraSmooth() {
+        CameraComfort c = cameraComfort();
+        return c == CameraComfort.CUSTOM ? value(CLIENT_SPEC, CAMERA_SMOOTH).floatValue() : c.smooth;
+    }
+
+    /** Порог отставания плавной камеры в градусах. / The lag limit of the smooth camera in degrees. */
+    public static float cameraLag() {
+        CameraComfort c = cameraComfort();
+        return c == CameraComfort.CUSTOM ? value(CLIENT_SPEC, CAMERA_LAG).floatValue() : c.lag;
+    }
+
     /** Скорость поворота камеры. / Camera turn speed. */
     public static float cameraTurnSpeed() {
-        return value(CLIENT_SPEC, ROTATION_FACTOR).floatValue();
+        return cameraComfort() == CameraComfort.CUSTOM ? value(CLIENT_SPEC, ROTATION_FACTOR).floatValue() : 0.35F;
     }
 
     /** Поворот камеры: минимум за тик. / Camera turn: minimum per tick. */
     public static float cameraTurnMin() {
-        return value(CLIENT_SPEC, ROTATION_MIN_DEG).floatValue();
+        return cameraComfort() == CameraComfort.CUSTOM ? value(CLIENT_SPEC, ROTATION_MIN_DEG).floatValue() : 4.0F;
     }
 
     /** Поворот камеры: максимум за тик. / Camera turn: maximum per tick. */
     public static float cameraTurnMax() {
-        return value(CLIENT_SPEC, ROTATION_MAX_DEG).floatValue();
+        return cameraComfort() == CameraComfort.CUSTOM ? value(CLIENT_SPEC, ROTATION_MAX_DEG).floatValue() : 30.0F;
     }
 
     /** Отступ камеры от блока над головой. / Camera distance to a block above. */

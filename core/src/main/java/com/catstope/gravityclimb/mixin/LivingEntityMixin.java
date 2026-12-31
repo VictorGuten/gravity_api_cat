@@ -73,6 +73,15 @@ public abstract class LivingEntityMixin {
     }
 
     /**
+     * 31.12: travel(): клавиши в воздухе, пока игрок не выпрямился после стены (ClimbLogic.airInput).
+     * travel(): the keys in the air until the player has straightened up after a wall (ClimbLogic.airInput).
+     */
+    @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true)
+    private Vec3 gravityApiCat$airInput(Vec3 input) {
+        return (Object) this instanceof Player p ? ClimbLogic.airInput(p, input) : input;
+    }
+
+    /**
      * jumpFromGround(): прыжок от поверхности вдоль нормали.
      * jumpFromGround(): a jump off the surface along the normal.
      */

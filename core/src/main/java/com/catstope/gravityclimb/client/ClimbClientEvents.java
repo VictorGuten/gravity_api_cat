@@ -76,7 +76,7 @@ public final class ClimbClientEvents {
         if (!(event.getEntity() instanceof Player p) || GuiEntityRender.active()) {
             return;
         }
-        Quaternionf frame = ClimbLogic.renderFrame(p, event.getPartialTick());
+        Quaternionf frame = ClimbLogic.modelFrame(p, event.getPartialTick());
         if (frame == null) {
             return;
         }
@@ -101,7 +101,7 @@ public final class ClimbClientEvents {
         if (fix != null) {
             pose.translate(fix.x, fix.y, fix.z);
         }
-        Vec3 turn = com.catstope.gravityclimb.climb.WallJump.turnOffset(p, event.getPartialTick()); // 23.12: переворот в полёте / a flip in flight
+        Vec3 turn = com.catstope.gravityclimb.climb.WallJump.turnOffset(p, frame, event.getPartialTick()); // 23.12: переворот в полёте / a flip in flight
         pose.translate(turn.x, turn.y, turn.z);
         // к центру кубика у ног (вокруг этой точки поворачивается хитбокс), повернуть к поверхности, вернуть ноги вниз
         // to the foot cube centre (the point the hitbox turns around), turn onto the surface, feet down again

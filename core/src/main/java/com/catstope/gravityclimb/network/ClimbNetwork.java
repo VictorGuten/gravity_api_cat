@@ -51,7 +51,8 @@ public final class ClimbNetwork {
     // 10: PullS2C.first; 9: a boat's "up" in PullS2C; 8: own gravity of entities (PullS2C); 7: everyone receives zones,
     // own gravity (without a zone) in SyncS2C/RestoreS2C; 6: gravity zones (ZonesS2C); 5: turned hitbox axis in Carrier;
     // 4: gravity direction
-    private static final String VERSION = "13";
+    // 15: рамка модели в StateC2S и SyncS2C / the model's frame in StateC2S and SyncS2C
+    private static final String VERSION = "15";
 
     /**
      * Регистрация всех пакетов (вызывается NeoForge при запуске).
@@ -74,7 +75,7 @@ public final class ClimbNetwork {
      * Client -> server: my orientation.
      */
     public record StateC2S(boolean attached, float qx, float qy, float qz, float qw, float eye, byte axis, Carrier carrier,
-                           byte pose, byte legs)
+                           byte pose, byte legs, float bx, float by, float bz, float bw)
             implements CustomPacketPayload {
         public static final Type<StateC2S> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(GravityClimb.MODID, "climb_state"));
@@ -90,9 +91,13 @@ public final class ClimbNetwork {
                     Carrier.write(buf, p.carrier);
                     buf.writeByte(p.pose);
                     buf.writeByte(p.legs);
+                    buf.writeFloat(p.bx);
+                    buf.writeFloat(p.by);
+                    buf.writeFloat(p.bz);
+                    buf.writeFloat(p.bw);
                 },
                 buf -> new StateC2S(buf.readBoolean(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                        buf.readByte(), Carrier.read(buf), buf.readByte(), buf.readByte()));
+                        buf.readByte(), Carrier.read(buf), buf.readByte(), buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -183,7 +188,8 @@ public final class ClimbNetwork {
      * Server -> client: the state of the player entityId.
      */
     public record SyncS2C(int entityId, boolean enabled, boolean attached, float qx, float qy, float qz, float qw, float eye, byte axis,
-                          Carrier carrier, byte gravity, byte ownGravity, double ownStrength, byte legs) implements CustomPacketPayload {
+                          Carrier carrier, byte gravity, byte ownGravity, double ownStrength, byte legs,
+                          float bx, float by, float bz, float bw) implements CustomPacketPayload {
         public static final Type<SyncS2C> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(GravityClimb.MODID, "climb_sync"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncS2C> CODEC = StreamCodec.of(
@@ -202,10 +208,15 @@ public final class ClimbNetwork {
                     buf.writeByte(p.ownGravity);
                     buf.writeDouble(p.ownStrength);
                     buf.writeByte(p.legs);
+                    buf.writeFloat(p.bx);
+                    buf.writeFloat(p.by);
+                    buf.writeFloat(p.bz);
+                    buf.writeFloat(p.bw);
                 },
                 buf -> new SyncS2C(buf.readVarInt(), buf.readBoolean(), buf.readBoolean(),
                         buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte(),
-                        Carrier.read(buf), buf.readByte(), buf.readByte(), buf.readDouble(), buf.readByte()));
+                        Carrier.read(buf), buf.readByte(), buf.readByte(), buf.readDouble(), buf.readByte(),
+                        buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
 
         /**
          * Собрать пакет из текущего состояния игрока.
@@ -216,7 +227,8 @@ public final class ClimbNetwork {
             Quaternionf q = s.frame;
             return new SyncS2C(p.getId(), s.enabled, s.attached, q.x, q.y, q.z, q.w, s.eyeOffset, (byte) s.boxAxis.get3DDataValue(),
                     Carrier.fromNet(s), (byte) s.gravity.get3DDataValue(),
-                    (byte) GravityLogic.ownGravity(p).get3DDataValue(), GravityLogic.ownStrength(p), s.netLegs);
+                    (byte) GravityLogic.ownGravity(p).get3DDataValue(), GravityLogic.ownStrength(p), s.netLegs,
+                    s.netBody.x, s.netBody.y, s.netBody.z, s.netBody.w);
         }
 
         @Override
@@ -425,6 +437,7 @@ public final class ClimbNetwork {
         q.normalize();
         s.prevFrame.set(s.frame);
         s.frame.set(q);
+        storeBody(s, msg.bx, msg.by, msg.bz, msg.bw);
         boolean held = s.attached;
         s.attached = s.active() && msg.attached;
         Direction axis = Direction.from3DDataValue(msg.axis);
@@ -542,6 +555,7 @@ public final class ClimbNetwork {
         if (q.lengthSquared() > 1.0E-6F) {
             s.netFrame.set(q.normalize());
         }
+        storeBody(s, msg.bx, msg.by, msg.bz, msg.bw);
         s.attached = msg.attached;
         s.netEyeOffset = msg.eye;
         s.netLegs = legsOf(msg.legs);
@@ -552,6 +566,19 @@ public final class ClimbNetwork {
             // перестроить хитбокс; сама позиция приходит с сервера
             // rebuild the hitbox; the position itself comes from the server
             p.setPos(p.position());
+        }
+    }
+
+    /**
+     * 31.12: сохранить рамку модели; мусор вместо чисел - модель стоит по рамке камеры.
+     * Store the model's frame; garbage instead of numbers - the model follows the camera frame.
+     */
+    private static void storeBody(ClimbState s, float x, float y, float z, float w) {
+        float len = (float) Math.sqrt(x * x + y * y + z * z + w * w);
+        if (Float.isFinite(len) && len > 1.0E-3F) {
+            s.netBody.set(x / len, y / len, z / len, w / len);
+        } else {
+            s.netBody.identity();
         }
     }
 

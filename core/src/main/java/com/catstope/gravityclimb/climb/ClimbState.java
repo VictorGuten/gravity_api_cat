@@ -412,6 +412,53 @@ public final class ClimbState {
      * Null - no smoothing, the frame's "up" is used.
      */
     public Vec3 ruleUp;
+    /**
+     * 31.12: плавная камера (рамка догоняет поверхность). / The smooth camera (the frame catches up with the surface).
+     */
+    final CameraSpring spring = new CameraSpring();
+    /**
+     * 31.12: на какой поворот (в мире) модель впереди рамки камеры, сейчас и тик назад. По рамке модели (moveFrame) игрок ходит и
+     * рисуется; камера и прицел - по frame.
+     * By what turn (in the world) the model is ahead of the camera frame, now and a tick ago. The player walks and is drawn by the
+     * model's frame (moveFrame); the camera and the aim go by frame.
+     */
+    final Quaternionf bodyTilt = new Quaternionf();
+    final Quaternionf prevBodyTilt = new Quaternionf();
+    /**
+     * 31.12: рамка модели в координатах рамки камеры, как она идёт по сети: сервер хранит, чужой клиент рисует по ней.
+     * The model's frame in the coordinates of the camera frame, as it goes over the network: the server stores it, another client
+     * draws by it.
+     */
+    public final Quaternionf netBody = new Quaternionf();
+    final Quaternionf lastSentBody = new Quaternionf();
+
+    /**
+     * 31.12: рамка, по которой игрок ходит: рамка модели. Камера может отставать, и по ней клавиши уводили бы вбок.
+     * The frame the player walks by: the model's frame. The camera may lag, and by it the keys would lead sideways.
+     */
+    public Quaternionf moveFrame() {
+        return bodyTilt.mul(frame, new Quaternionf()).normalize();
+    }
+
+    /** Рамка модели в координатах рамки камеры. / The model's frame in the coordinates of the camera frame. */
+    Quaternionf bodyInFrame() {
+        return frame.conjugate(new Quaternionf()).mul(moveFrame()).normalize();
+    }
+
+    /** Чужой игрок: наклон модели по присланному. / Another player: the model's tilt from what was received. */
+    void tiltFromNet() {
+        bodyTilt.set(frame).mul(netBody).mul(frame.conjugate(new Quaternionf())).normalize();
+    }
+
+    /**
+     * 31.12: и камера, и модель уже стоят ровно по миру - можно отдать ходьбу ванили. Одного «верха» мало: ваниль идёт по yaw, и пока
+     * поворот вокруг вертикали не ушёл в yaw (absorbTwist), она вела бы не туда.
+     * Both the camera and the model already stand straight in the world - walking can be left to vanilla. "Up" alone is not enough:
+     * vanilla walks by yaw, and until the turn around the vertical has gone into yaw (absorbTwist), it would lead the wrong way.
+     */
+    public boolean standsStraight() {
+        return Math.abs(frame.w) > 0.9997F && Math.abs(bodyTilt.w) > 0.9997F;
+    }
 
     /**
      * 22.12: в прошлом тике игрок сходил со ступеньки (ClimbLogic.onStairs): на бегу опора бывает дальше одного шага.

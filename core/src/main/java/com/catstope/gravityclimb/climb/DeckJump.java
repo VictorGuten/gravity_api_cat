@@ -228,7 +228,7 @@ final class DeckJump {
         if (lenSq > 1.0E-7) {
             Vec3 in = (lenSq > 1.0 ? input.normalize() : input).scale(p.isSprinting() ? 0.025999999 : 0.02);
             Vector3f w = ClimbLogic.localInput(in.x, in.z, p.getYRot());
-            s.frame.transform(w);
+            s.moveFrame().transform(w);
             v = v.add(w.x, 0.0, w.z);
         }
 

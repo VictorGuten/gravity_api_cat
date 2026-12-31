@@ -74,7 +74,8 @@ public abstract class FishingHookRendererMixin {
         Vector3f offset = new Vector3f(-cos * side - sin * forward, crouch - 0.45F * scale, -sin * side + cos * forward);
         frame.transform(offset);
         Vec3 eye = player.getEyePosition(partialTick);
-        cir.setReturnValue(eye.add(offset.x, offset.y, offset.z));
+        // 31.12: при плавной камере модель впереди рамки - рука вместе с ней / with the smooth camera the model is ahead of the frame - the hand goes with it
+        cir.setReturnValue(ClimbLogic.onModel(player, partialTick, eye.add(offset.x, offset.y, offset.z)));
     }
 
     /**

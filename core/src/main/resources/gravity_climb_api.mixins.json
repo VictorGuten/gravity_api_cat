@@ -29,6 +29,7 @@
     "LivingZoneMixin",
     "LlamaSpitMixin",
     "LookControlMixin",
+    "MapItemSavedDataMixin",
     "MobMixin",
     "MobPathMixin",
     "MoveControlMixin",
@@ -49,6 +50,8 @@
   "client": [
     "client.BoatRendererMixin",
     "client.CameraMixin",
+    "client.ClientPacketListenerMixin",
+    "client.CompassItemPropertyFunctionMixin",
     "client.EntityRenderDispatcherMixin",
     "client.EntityRendererMixin",
     "client.FishingHookRendererMixin",

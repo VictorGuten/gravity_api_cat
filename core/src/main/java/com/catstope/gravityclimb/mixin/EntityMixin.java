@@ -112,6 +112,27 @@ public abstract class EntityMixin {
     }
 
     /**
+     * 31.12: updateFluidOnEyes(): в воде ли глаза. Ваниль берёт высоту глаз, а X и Z - от ног. На стене точка ног лежит на грани
+     * блока, и к западу и северу от берега игра проверяла сам берег: прилипание не отключалось, а воздух не тратился.
+     * Берём X и Z настоящих глаз.
+     * updateFluidOnEyes(): whether the eyes are in a liquid. Vanilla takes the eye height, but X and Z from the feet. On a wall
+     * the feet point lies on a block face, and to the west and north of a shore the game checked the shore itself: climbing did
+     * not turn off and air was not spent. We take X and Z of the real eyes.
+     */
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "updateFluidOnEyes", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/core/BlockPos;containing(DDD)Lnet/minecraft/core/BlockPos;"))
+    private BlockPos gravityClimb$fluidAtEyes(double x, double y, double z,
+                                              com.llamalad7.mixinextras.injector.wrapoperation.Operation<BlockPos> original) {
+        if ((Object) this instanceof Player p) {
+            Vec3 eye = ClimbLogic.eyePosition(p, 1.0F);
+            if (eye != null) {
+                return original.call(eye.x, y, eye.z);
+            }
+        }
+        return original.call(x, y, z);
+    }
+
+    /**
      * calculateViewVector(): направление взгляда, повёрнутое рамкой.
      * calculateViewVector(): the look direction turned by the frame.
      */

@@ -157,7 +157,7 @@ public final class WallJump {
     }
 
     private static Vec3 world(ClimbState s, Vector3f v) {
-        s.frame.transform(v);
+        s.moveFrame().transform(v);
         return new Vec3(v.x, v.y, v.z);
     }
 
@@ -319,7 +319,13 @@ public final class WallJump {
         if (s.turnTicks <= 0) {
             return Vec3.ZERO;
         }
-        Vector3f up = s.renderFrame(pt, new Quaternionf()).transform(new Vector3f(0.0F, 1.0F, 0.0F));
+        return turnOffset(p, s.renderFrame(pt, new Quaternionf()), pt);
+    }
+
+    /** То же для заданной рамки (у модели она может быть своя). / The same for a given frame (the model may have its own). */
+    public static Vec3 turnOffset(Player p, Quaternionf frame, float pt) {
+        ClimbState s = ClimbLogic.state(p);
+        Vector3f up = frame.transform(new Vector3f(0.0F, 1.0F, 0.0F));
         return turnOffset(s, new Vec3(up.x, up.y, up.z), pt);
     }
 }

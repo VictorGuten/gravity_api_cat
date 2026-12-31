@@ -66,7 +66,8 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | `WallJump` | Прыжок со стены: полёт в том же положении и приземление ногами | Wall jump: flying in the same pose and landing on the feet |
 | `DebugLog` | Подробный лог, включается в настройках мода | The detailed log, turned on in the mod settings |
 | `DeckJump` | Прыжок с корабля Aeronautics или штуки Create при `/climb`: полёт в её координатах, отбрасывание с вращающейся | A jump off an Aeronautics ship or a Create contraption with `/climb`: the flight is in its coordinates, a throw off a spinning one |
-| `CalmView` | Спокойная камера на ступеньках у маленьких моделей | Calm camera on stairs for small models |
+| `CameraSpring` | Плавная камера: модель поворачивается сразу, камера догоняет (защита от укачивания) | The smooth camera: the model turns at once, the camera catches up (motion sickness protection) |
+| `CalmView` | Спокойная камера на ступеньках, когда плавная камера выключена | Calm camera on stairs when the smooth camera is off |
 | `UnderFeet` | Блок под ногами на стене и потолке: магма, слизь, лёд, песок душ | The block underfoot on walls and ceilings: magma, slime, ice, soul sand |
 | `OwnDown` | Предметы и правила по своему «низу»: трезубец, хорус, дождь, высота падения | Items and rules along the player's own "down": trident, chorus fruit, rain, fall height |
 | `SurfaceProbe` | Откуда брать блоки вокруг игрока | Where the blocks around the player come from |
@@ -111,6 +112,7 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | `ClimbDebugRenderer` | Строки [Climb] на F3 и линии на F3+B | The [Climb] lines on F3 and the vectors on F3+B |
 | `ZoneRenderer` | Фиолетовый контур зон | The purple outline of zones |
 | `VehicleTurn` | Повёрнутая картинка лодки и вагонетки | The turned picture of a boat and a minecart |
+| `LeashRope` | Поводок повёрнутого моба виден с любой стороны | The leash of a turned mob is visible from any side |
 | `CloudParticles` | Частицы облака зелья в зоне | Potion cloud particles in a zone |
 | `HandSway` | Рука от первого лица не дрожит на вращающейся постройке | The first-person hand does not tremble on a spinning structure |
 | `GuiEntityRender` | Пометка «рисуется инвентарь», чтобы модель там стояла ровно | The "drawing the inventory" flag, so that the model stands straight there |
@@ -130,6 +132,7 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | `InteractReachMixin` | Сервер: дотягивается ли игрок до цели на постройке | Server: whether the player reaches a target on a structure |
 | `DirectionMixin` | Куда ставятся поршни, бочки, раздатчики | Which way pistons, barrels and dispensers are placed |
 | `UseOnContextMixin` | Поворот табличек, сундуков, кроватей при установке со стены | Rotation of signs, chests and beds placed from a wall |
+| `MapItemSavedDataMixin` | Стрелка игрока на карте | The player's arrow on a map |
 
 ## Вставки в игру: стрелы и броски / Mixins: arrows and throwing
 
@@ -191,10 +194,12 @@ Which file does what. Version 0.9.11, 26.12.2026.
 | Файл / File | За что отвечает | What it does |
 |---|---|---|
 | `CameraMixin` | Наклон и место камеры | Camera tilt and position |
+| `CompassItemPropertyFunctionMixin` | Стрелка компаса на стене и потолке | The compass needle on walls and ceilings |
+| `ClientPacketListenerMixin` | Заряд ветра отрывает от стены (`ClimbLogic.blowOff`) | A wind charge tears the player off a wall (`ClimbLogic.blowOff`) |
 | `GameRendererMixin` | Включает наш поиск блока под прицелом | Turns on our search for the block under the crosshair |
 | `LocalPlayerMixin` | Не выталкивать из стены; полёт и ныряние по своей гравитации | No pushing out of the wall; flying and sinking along own gravity |
 | `EntityRenderDispatcherMixin` | Огонь на теле, хитбокс на F3+B, тень | Fire on the body, the F3+B hitbox, the shadow |
-| `EntityRendererMixin` | Ник над головой | The name tag |
+| `EntityRendererMixin` | Ник над головой, поводок повёрнутого моба | The name tag, the leash of a turned mob |
 | `ScreenEffectRendererMixin` | Огонь на экране и «голова в блоке» | The fire overlay and the "head in a block" screen |
 | `InventoryScreenMixin` | Модель в инвентаре стоит ровно | The model in the inventory stands straight |
 | `FishingHookRendererMixin` | Леска и поплавок | The fishing line and the bobber |
